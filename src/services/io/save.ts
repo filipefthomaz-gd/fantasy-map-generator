@@ -2,7 +2,6 @@
 
 import { GraphOverride } from "@/model/graph/graph-override";
 import { mapHistory } from "@/model/map-history";
-import { Names } from "@/model/society/names-generator";
 import { Notes } from "@/model/story/notes";
 import { Layers } from "@/renderers/layers";
 import { restoreOceanVectors } from "@/renderers/ocean-cache";
@@ -88,6 +87,7 @@ function prepareMapData(viewOnly = false): string {
   const measurers = JSON.stringify(pack.measurers ?? []);
   const journeys = JSON.stringify(pack.journeys ?? []);
   const continents = JSON.stringify(pack.continents ?? []);
+  const events = JSON.stringify(pack.events ?? []);
   const legends = JSON.stringify(pack.legends);
   const fonts = JSON.stringify(
     getUsedFonts(
@@ -145,15 +145,6 @@ function prepareMapData(viewOnly = false): string {
   const labels = JSON.stringify(pack.addedLabels || []);
   const styleData = JSON.stringify(styles);
 
-  // store name array only if not the same as default
-  const defaultNameBases = Names.getNameBases();
-  const namesData = Names.nameBases
-    .map((b, i) => {
-      const names = defaultNameBases[i] && defaultNameBases[i].b === b.b ? "" : b.b;
-      return `${b.name}|${b.min}|${b.max}|${b.d}|${b.m}|${names}`;
-    })
-    .join("/");
-
   // round population to save space
   const pop = Array.from(pack.cells.pop).map(p => rn(p, 4));
 
@@ -190,7 +181,7 @@ function prepareMapData(viewOnly = false): string {
     [], // deprecated pack.cells.crossroad
     religions,
     provinces,
-    namesData,
+    "", // deprecated name bases, now options.map.nameBases
     rivers,
     "", // rulers are deprecated, use pack.measurers instead
     fonts,
@@ -215,6 +206,7 @@ function prepareMapData(viewOnly = false): string {
     legends,
     pack.cells.prosperity,
     pack.cells.development,
+    events,
     // fork-only data below: per-cell resources and continents
     pack.cells.resource ?? "",
     continents,

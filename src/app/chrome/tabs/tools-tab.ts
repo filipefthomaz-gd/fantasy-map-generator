@@ -20,6 +20,9 @@ const TEMPLATE = /* html */ `
       ${t("Coastlines")}
     </button>
     <button id="editContinentsButton" data-tip="${t("Continents Editor")}">${t("Continents")}</button>
+    <button id="openChronicleButton" data-tip="${t("Chronicle: events history")}">
+      ${t("Chronicle")}
+    </button>
     <button id="editCulturesButton" data-tip="${t("Cultures Editor")}" data-shortcut="Shift + C">
       ${t("Cultures")}
     </button>
@@ -66,7 +69,7 @@ const TEMPLATE = /* html */ `
     >
       ${t("Military")}
     </button>
-    <button id="editNamesBaseButton" data-tip="${t("Namesbase Editor")}" data-shortcut="Shift + N">
+    <button id="editNamesBaseButton" data-tip="${t("Namesbases Overview")}" data-shortcut="Shift + N">
       ${t("Namesbase")}
     </button>
     <button id="editNotesButton" data-tip="${t("Notes Editor")}" data-shortcut="Shift + O">${t("Notes")}</button>

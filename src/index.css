@@ -199,6 +199,10 @@ t,
   fill-opacity: 1;
 }
 
+#armies > g > g {
+  scale: var(--regiment-scale, 1);
+}
+
 #armies use.regimentIcon {
   pointer-events: none;
   fill: #fff;
@@ -339,9 +343,11 @@ i.icon-lock {
   animation: dash 80s linear backwards;
 }
 
+/* sits on the regiment edge, so it takes the regiment scale and undoes it for its own size */
 #rotationControl {
-  r: calc(4 * var(--px));
-  stroke-width: var(--px);
+  scale: var(--regiment-scale, 1);
+  r: calc(4 * var(--px) / var(--regiment-scale, 1));
+  stroke-width: calc(var(--px) / var(--regiment-scale, 1));
 }
 
 #cultureCenters,
@@ -375,13 +381,6 @@ i.icon-lock {
 #labels text[data-label-type="burg"][data-label-shape="point"] {
   dominant-baseline: alphabetic;
   text-anchor: middle;
-}
-
-#routeLength {
-  background-color: #eeeeee;
-  border: 1px solid #a5a5a5;
-  line-height: 1.3em;
-  cursor: default;
 }
 
 #brushCircle {
@@ -1118,49 +1117,10 @@ fieldset {
   stroke: #2c0808;
 }
 
-#battleBody > table {
-  padding: 0.2em 0.6em 0.2em 0.6em;
-  border: 1px solid #ccc;
-  margin: 0.2em 0 0.4em 0;
-  display: block;
-  overflow: auto;
-  max-height: 34vh;
-  width: 100%;
-}
-
-#battleBody > table .regiment {
-  width: 16em;
-  max-width: 16em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-#battleBody > table .battleInitial .regiment {
-  font-weight: bold;
-}
-
-tr.battleCasualties,
-tr.battleSurvivors {
-  font-style: italic;
-  font-size: 0.9em;
-}
-
-#battleBottom div.battleTypes {
-  position: fixed;
-  background-color: #ffffff30;
-}
-
-#battleBody div.battlePhases {
-  position: absolute;
-  background-color: #ffffff30;
-}
-
-#battleBody div.battlePhases > button,
-#battleBottom div.battleTypes > button {
-  width: 3.2em;
-  display: block;
-  margin: 0.2em 0;
+div#regimentSelectorHeader {
+  grid-template-columns: 10em 16em 5em 6em;
+  width: auto;
+  padding: 0 calc(0.2em + 1px) 0.2em;
 }
 
 div#regimentSelectorBody {
@@ -1169,26 +1129,42 @@ div#regimentSelectorBody {
 }
 
 div#regimentSelectorBody > div {
-  padding: 0.1em;
-  border: 1px solid #fff;
+  display: grid;
+  grid-template-columns: 10em 16em 5em 6em;
+  align-items: center;
+  padding: 0.15em 0.2em;
+  border: 1px solid transparent;
+  cursor: pointer;
 }
 
 div#regimentSelectorBody > div:hover {
-  border: 1px solid #ccc;
+  border-color: #ccc;
 }
 
 div#regimentSelectorBody > div.selected {
-  border: 1px solid #b28585;
+  border-color: #b28585;
+  background-color: #f6ecec;
 }
 
 div#regimentSelectorBody > div.inactive {
   background-color: #eee;
   color: #aaa;
+  cursor: default;
 }
 
-div#regimentSelectorBody > div > div {
-  display: inline-block;
+div#regimentSelectorBody > div > span {
+  overflow: hidden;
+  padding-right: 0.6em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+div#regimentSelectorBody > div > span > svg {
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.4em;
+  vertical-align: -0.05em;
 }
 
 .drag-trigger {
@@ -1464,6 +1440,13 @@ div.header {
   appearance: none;
 }
 
+.editorDialog .states [data-col] > div {
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 div.states {
   border: 1px solid #d4d4d4;
   background-image: linear-gradient(to right, #fafafa80 0%, #f0f0f080 50%, #c8c8c880 100%);
@@ -1614,6 +1597,18 @@ div.states span.inactive:hover {
   width: 6.5em;
 }
 
+#burgNameBlock {
+  display: inline-block;
+  vertical-align: top;
+  max-width: 10.5em;
+}
+
+#burgMeaning {
+  font-size: 0.9em;
+  font-style: italic;
+  color: #666;
+}
+
 #burgBody > div > div,
 #riverBody > div,
 #routeBody > div,
@@ -1631,6 +1626,13 @@ div.states span.inactive:hover {
   width: 7em;
 }
 
+/* a row of plain text is as tall as a row with an input */
+#riverBody div.label,
+#routeBody div.label,
+#lakeBody div.label {
+  line-height: 1.65em;
+}
+
 #lakeBody select {
   min-width: 7em;
 }
@@ -1641,8 +1643,8 @@ div.states span.inactive:hover {
   width: 10em;
 }
 
-#stateNameEditor div.label,
-#provinceNameEditor div.label,
+#stateFormEditor div.label,
+#provinceFormEditor div.label,
 #regimentBody div.label,
 #markerEditor div.label {
   display: inline-block;
@@ -1807,20 +1809,24 @@ div.editorLine {
   stroke: #737373;
 }
 
-#militaryOptionsTable select {
-  border: 1px solid #d4d4d4;
+/* the units table is wide: a narrow screen scrolls it rather than cutting the last columns */
+#militaryOptionsBody {
+  max-width: 90vw;
+  overflow-x: auto;
 }
 
-#militaryOptionsTable input {
-  width: 9em;
-  border: 1px solid #d4d4d4;
+#militaryOptions .states .unset {
+  color: #999999;
 }
 
-#militaryOptionsTable input[type="number"] {
-  width: 5em;
+#militaryOptions .states > [data-col] {
+  overflow: hidden;
 }
 
-#militaryOptionsTable button,
+#militaryOptions .states input.native {
+  margin: 0;
+}
+
 #burgGroupsBody button {
   width: 100%;
 }
@@ -1909,11 +1915,6 @@ div.textual span,
 .textual legend {
   font-size: 0.9em;
   font-weight: bold;
-}
-
-#namesbaseExamples {
-  font-family: var(--monospace);
-  cursor: pointer;
 }
 
 #markers {

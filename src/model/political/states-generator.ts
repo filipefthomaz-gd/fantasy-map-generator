@@ -8,19 +8,22 @@ import { Goods } from "@/model/economy/goods-generator";
 import { Pack } from "@/model/graph/pack-generator";
 import type { Feature } from "@/model/physical/features-generator";
 import { Emblems } from "@/model/political/emblems-generator";
-import { Names } from "@/model/society/names-generator";
+import { Names } from "@/model/society/names/names-generator";
+import { type LandSize, Toponyms } from "@/model/society/names/toponyms-generator";
 import { Population } from "@/model/society/population-generator";
+import { Events, type RegimentRef } from "@/model/story/events";
+import { History, type RolledWar } from "@/model/story/history-generator";
 import { Tags } from "@/model/tags";
 import { cellArea } from "@/model/units";
 import type { Emblem } from "@/types/emblems";
+import type { Meaning, Named } from "@/types/names";
 import { getMixedColor, getRandomColor, requireColor } from "@/utils/color-utils";
 import { FlatQueue } from "@/utils/flat-queue";
 import { getAdjective, replaceWholeWord, trimVowels } from "@/utils/language-utils";
 import { log } from "@/utils/logger";
 import { minmax, rn } from "@/utils/number-utils";
 import { getPolesOfInaccessibility } from "@/utils/path-utils";
-import { each, gauss, generateSeed, P, ra, rand, rw } from "@/utils/probability-utils";
-import { escapeHtml } from "@/utils/string-utils";
+import { gauss, generateSeed, P, ra, rand, rw } from "@/utils/probability-utils";
 import { requireAdjustments, requireName, requireOneOf } from "@/utils/validation-utils";
 import { Burgs } from "./burgs-generator";
 import type { Regiment } from "./military-generator";
@@ -36,6 +39,7 @@ export type TariffRule = {
 export interface State {
   i: number;
   name: string;
+  meaning?: Meaning; // what the name says, kept apart from the name itself
   expansionism: number;
   capital: number;
   type: string;
@@ -53,7 +57,6 @@ export interface State {
   burgs?: number;
   rural?: number;
   urban?: number;
-  campaigns?: Campaign[];
   diplomacy?: string[];
   formName?: string;
   fullName?: string;
@@ -99,14 +102,6 @@ export const noFinance = (): StateFinance => ({
   treasury: 0,
   tariffs: []
 });
-
-interface Campaign {
-  attacker: number;
-  defender: number;
-  name: string;
-  start: number;
-  end?: number;
-}
 
 /** Form names by the form of government they belong to, as the State name editor lists them */
 export const STATE_FORMS = {
@@ -239,18 +234,18 @@ class StatesModule {
     const { warning, error, states } = this.recreate();
     if (error || !states) return { warning, error };
 
-    Goods.remapEntityMultipliers(
-      "state",
-      new Map([[0, 0], ...previous.map((id, index): [number, number] => [id, index + 1])])
-    );
+    const renumbered = new Map([[0, 0], ...previous.map((id, index): [number, number] => [id, index + 1])]);
+    Goods.remapEntityMultipliers("state", renumbered);
+    Events.remapStates(renumbered);
     pack.states = states;
     this.expandStates();
     this.normalize();
+    this.nameStates(String(Math.random())); // another roll than the map's own, or the names come back
     this.getPoles();
     this.findNeighbors();
     this.collectStatistics();
     this.assignColors();
-    this.generateCampaigns();
+    this.generatePastWars();
     this.generateDiplomacy();
     this.defineStateForms();
     Provinces.regenerate(false);
@@ -343,10 +338,6 @@ class StatesModule {
       if (!capital) break;
 
       const culture = capital.culture ?? 0;
-      const capitalName = capital.name ?? "";
-      const basename =
-        capitalName.length < 9 && capital.cell % 5 === 0 ? capitalName : Names.getCulture(culture, 3, 6, "");
-      const name = Names.getState(basename, culture);
       const nomadic = [1, 2, 3, 4].includes(pack.cells.biome[capital.cell]);
       const type = nomadic
         ? "Nomadic"
@@ -358,7 +349,7 @@ class StatesModule {
       coa.shield = capital.coa?.shield;
       newStates.push({
         i: stateId,
-        name,
+        name: "", // named once expanded
         type,
         capital: capital.i,
         center: capital.cell,
@@ -375,21 +366,18 @@ class StatesModule {
 
   private createStates() {
     const states: State[] = [{ i: 0, name: "Neutrals", economy: noFinance(), tags: [] } as unknown as State];
-    const each5th = each(5);
     const sizeVariety = options.generation.states.sizeVariety;
 
     pack.burgs.forEach(burg => {
       if (!burg.i || !burg.capital) return;
 
       const expansionism = rn(Math.random() * sizeVariety + 1, 1);
-      const basename = burg.name!.length < 9 && each5th(burg.cell) ? burg.name! : Names.getCultureShort(burg.culture!);
-      const name = Names.getState(basename, burg.culture!);
       const type = pack.cultures[burg.culture!].type;
       const coa = Emblems.generate(null, null, null, type);
       coa.shield = Emblems.getShield(burg.culture!);
       states.push({
         i: burg.i,
-        name,
+        name: "", // named once expanded
         expansionism,
         capital: burg.i,
         type: type!,
@@ -402,6 +390,36 @@ class StatesModule {
     });
 
     return states;
+  }
+
+  // a state is named by the size it has grown to, each on a sequence of its own
+  private nameStates(roll?: string): void {
+    const { cells, states, burgs } = pack;
+    const areas = states.map(() => 0);
+    for (const i of cells.i) if (cells.h[i] >= 20) areas[cells.state[i]] += cells.area[i];
+    for (const state of states) {
+      if (!state.i || state.removed || state.name) continue;
+      const size = this.getLandSize(areas[state.i], areas);
+      const taken = new Set(states.map(({ name }) => name));
+      const named = Toponyms.drawFor(
+        "state",
+        state.i,
+        () => Toponyms.state(burgs[state.capital], state.culture, { size, taken }),
+        roll
+      );
+      Object.assign(state, named);
+    }
+  }
+
+  /** How big a land an area makes against the map's states, as names tell it */
+  getLandSize(area: number | undefined, areas = pack.states.map(s => s.area)): LandSize {
+    const tier = this.getTier(area, median(areas));
+    return tier > 2 ? "big" : tier < 2 ? "small" : "middle";
+  }
+
+  // 0 to 4: a duchy to an empire
+  private getTier(area = 0, medianArea = 0): number {
+    return Math.min(Math.floor((area / medianArea) * 2.6), 4);
   }
 
   private getBiomeCost(b: number, biome: number, type: string) {
@@ -437,13 +455,15 @@ class StatesModule {
   }
 
   generate() {
+    pack.events = [];
     pack.states = this.createStates();
     this.expandStates();
     this.normalize();
+    this.nameStates();
     this.getPoles();
     this.findNeighbors();
     this.assignColors();
-    this.generateCampaigns();
+    this.generatePastWars();
     this.generateDiplomacy();
   }
 
@@ -645,7 +665,8 @@ class StatesModule {
     Pack.markChanged();
   }
 
-  generateCampaign(state: State): Campaign[] {
+  /** The wars a state rolls, one against each neighbour; the history keeps a sample */
+  private rollWars(state: State): RolledWar[] {
     const wars = {
       War: 6,
       Conflict: 2,
@@ -657,31 +678,31 @@ class StatesModule {
       Expedition: 1,
       Crusade: 1
     };
+    const { year } = options.map.lore.calendar;
     const neighbors = state.neighbors?.length ? state.neighbors : [0];
-    return neighbors
-      .map((i: number) => {
-        const name = i && P(0.8) ? pack.states[i].name : Names.getCultureShort(state.culture);
-        const start = gauss(options.map.lore.calendar.year - 100, 150, 1, options.map.lore.calendar.year - 6);
-        const end = start + gauss(4, 5, 1, options.map.lore.calendar.year - start - 1);
-        return { name: `${getAdjective(name)} ${rw(wars)}`, start, end, attacker: state.i!, defender: i };
-      })
-      .sort((a, b) => a.start - b.start);
+    return neighbors.map((i: number) => {
+      const named = Boolean(i && P(0.8)); // else a war against a foe now gone, named after the state's culture
+      const name = named ? pack.states[i].name : Names.getCultureShort(state.culture);
+      const start = gauss(year - 100, 150, year - 750, year - 6);
+      const end = start + gauss(4, 5, 1, year - start - 3);
+      const adjective = getAdjective(name); // rolls, before the kind as always
+      const kind = rw(wars);
+      return { name: `${adjective} ${kind}`, kind, start, end, attacker: state.i, defender: named ? i : 0 };
+    });
   }
 
-  generateCampaigns() {
-    pack.states.forEach(s => {
-      if (!s.i || s.removed) return;
-      s.campaigns = this.generateCampaign(s);
-    });
+  /** Past wars: each state rolls against each neighbour, the history keeps a sample */
+  generatePastWars() {
+    const living = pack.states.filter(s => s.i && !s.removed);
+    History.writePastWars(living.flatMap(s => this.rollWars(s)));
   }
 
   // generate Diplomatic Relationships
   generateDiplomacy() {
     log.time("generateDiplomacy");
     const { cells, states } = pack;
-    states[0].diplomacy = [];
-    // FIRST STATE IS ALWAYS NEUTRAL and contains the history of diplomacy
-    const chronicle = this.getChronicle();
+    Events.closeOngoing();
+    const declared: { name: string; start: number; attackers: number[]; defenders: number[] }[] = [];
     const valid = states.filter(s => s.i && !s.removed); // will filter out neutral as i is 0 => false
 
     // state population approximates its power; burgs get theirs later, in Burgs.specify()
@@ -784,42 +805,27 @@ class StatesModule {
       // start an ongoing war
       const name = `${an}-${trimVowels(dn)}ian War`;
       const start = options.map.lore.calendar.year - gauss(2, 3, 0, 10);
-      const war = [name, `${an} declared a war on its rival ${dn}`];
-      const campaign: Campaign = { name, start, attacker, defender };
-      states[attacker].campaigns!.push(campaign);
-      states[defender].campaigns!.push(campaign);
 
-      // attacker vassals join the war
+      // vassals join the war
       ad.forEach((r, d) => {
-        if (r === "Suzerain") {
-          attackers.push(d);
-          war.push(`${an}'s vassal ${states[d].name} joined the war on attackers side`);
-        }
+        if (r === "Suzerain") attackers.push(d);
       });
-
-      // defender vassals join the war
       dd.forEach((r, d) => {
-        if (r === "Suzerain") {
-          defenders.push(d);
-          war.push(`${dn}'s vassal ${states[d].name} joined the war on defenders side`);
-        }
+        if (r === "Suzerain") defenders.push(d);
       });
 
       ap = sum(attackers.map(a => statePops[a] * states[a].expansionism)); // attackers joined power
       dp = sum(defenders.map(d => statePops[d] * states[d].expansionism)); // defender joined power
 
-      // defender allies join
+      // defender allies join, unless frightened off
       dd.forEach((r, d) => {
         if (r !== "Ally" || states[d].diplomacy!.includes("Vassal")) return;
         if (states[d].diplomacy![attacker] !== "Rival" && ap / dp > 2 * gauss(1.6, 0.8, 0, 10, 2)) {
-          const reason = states[d].diplomacy!.includes("Enemy") ? "Being already at war," : `Frightened by ${an},`;
-          war.push(`${reason} ${states[d].name} severed the defense pact with ${dn}`);
-          dd[d] = states[d].diplomacy![defender] = "Suspicion";
+          dd[d] = states[d].diplomacy![defender] = "Suspicion"; // severed the defense pact
           return;
         }
         defenders.push(d);
         dp += statePops[d] * states[d].expansionism;
-        war.push(`${dn}'s ally ${states[d].name} joined the war on defenders side`);
 
         // ally vassals join
         states[d]
@@ -828,27 +834,18 @@ class StatesModule {
           .forEach(v => {
             defenders.push(v);
             dp += statePops[v] * states[v].expansionism;
-            war.push(`${states[d].name}'s vassal ${states[v].name} joined the war on defenders side`);
           });
       });
 
       // attacker allies join if the defender is their rival or joined power > defenders power and defender is not an ally
       ad.forEach((r, d) => {
         if (r !== "Ally" || states[d].diplomacy!.includes("Vassal") || defenders.includes(d)) return;
-        const name = states[d].name;
-        if (states[d].diplomacy![defender] !== "Rival" && (P(0.2) || ap <= dp * 1.2)) {
-          war.push(`${an}'s ally ${name} avoided entering the war`);
-          return;
-        }
+        if (states[d].diplomacy![defender] !== "Rival" && (P(0.2) || ap <= dp * 1.2)) return; // avoided the war
         const allies = states[d].diplomacy!.map((r, d) => (r === "Ally" ? d : 0)).filter(d => d);
-        if (allies.some(ally => defenders.includes(ally))) {
-          war.push(`${an}'s ally ${name} did not join the war as its allies are in war on both sides`);
-          return;
-        }
+        if (allies.some(ally => defenders.includes(ally))) return; // its allies are on both sides
 
         attackers.push(d);
         ap += statePops[d] * states[d].expansionism;
-        war.push(`${an}'s ally ${name} joined the war on attackers side`);
 
         // ally vassals join
         states[d]
@@ -857,7 +854,6 @@ class StatesModule {
           .forEach(v => {
             attackers.push(v);
             ap += statePops[v] * states[v].expansionism;
-            war.push(`${states[d].name}'s vassal ${states[v].name} joined the war on attackers side`);
           });
       });
 
@@ -867,8 +863,21 @@ class StatesModule {
           states[a].diplomacy![d] = states[d].diplomacy![a] = "Enemy";
         });
       });
-      chronicle.push(war); // add a record to diplomatical history
+      declared.push({ name, start, attackers: [...new Set(attackers)], defenders: [...new Set(defenders)] });
     }
+    for (const { name, start, attackers, defenders } of declared) {
+      const [attacker, defender] = [attackers[0], defenders[0]];
+      Events.add({
+        type: "war",
+        name,
+        start: History.getOngoingStart(start, attacker, defender),
+        attackers,
+        defenders,
+        tags: ["war"],
+        auto: true
+      });
+    }
+    History.writeVassalages();
     valid.forEach(s => {
       if (!s.lock) s.economy.tariffs = this.defineTariffs(s);
     });
@@ -907,12 +916,6 @@ class StatesModule {
     return rules;
   }
 
-  // state 0 stores the diplomacy chronicle (array of [title, ...messages])
-  // TODO: move to a better place
-  getChronicle(): string[][] {
-    return pack.states[0].diplomacy as unknown as string[][];
-  }
-
   // select a forms for listed or all valid states
   defineStateForms(list: number[] | null = null) {
     const states = pack.states.filter(s => s.i && !s.removed && !s.lock);
@@ -921,12 +924,12 @@ class StatesModule {
     const generic = { Monarchy: 25, Republic: 2, Union: 1 };
     const naval = { Monarchy: 25, Republic: 8, Union: 3 };
 
-    const medianState = median(pack.states.map(s => s.area))!;
+    const medianState = median(pack.states.map(s => s.area));
     const empireMin = states.map(s => s.area).sort((a = 0, b = 0) => b - a)[
       Math.max(Math.ceil(states.length ** 0.4) - 2, 0)
     ]!;
     const expTiers = pack.states.map(s => {
-      let tier = Math.min(Math.floor((s.area! / medianState) * 2.6), 4);
+      let tier = this.getTier(s.area, medianState);
       if (tier === 4 && s.area! < empireMin) tier = 3;
       return tier;
     });
@@ -981,6 +984,9 @@ class StatesModule {
       else if (isAnarchy) s.form = "Anarchy";
       else s.form = s.type === "Naval" ? rw(naval) : rw(generic);
 
+      // biome-ignore format: a list reads as one line
+      const european = ["german", "english", "french", "italian", "castillian", "nordic", "roman", "finnic", "portuguese", "hungarian", "basque"];
+
       const selectForm = (s: State, tier: number) => {
         const base = pack.cultures[s.culture].base;
 
@@ -995,21 +1001,21 @@ class StatesModule {
               s.diplomacy.includes("Vassal")
             )
               return "Marches"; // some vassal duchies on borderland
-            if (base === 1 && P(0.3) && s.diplomacy.includes("Vassal")) return "Dominion"; // English vassals
+            if (base === "english" && P(0.3) && s.diplomacy.includes("Vassal")) return "Dominion";
             if (P(0.3) && s.diplomacy.includes("Vassal")) return "Protectorate"; // some vassals
           }
 
-          if (base === 31 && (form === "Empire" || form === "Kingdom")) return "Khanate"; // Mongolian
-          if (base === 16 && form === "Principality") return "Beylik"; // Turkic
-          if (base === 5 && (form === "Empire" || form === "Kingdom")) return "Tsardom"; // Ruthenian
-          if (base === 16 && (form === "Empire" || form === "Kingdom")) return "Khaganate"; // Turkic
-          if (base === 12 && (form === "Kingdom" || form === "Grand Duchy")) return "Shogunate"; // Japanese
-          if ([18, 17].includes(base) && form === "Empire") return "Caliphate"; // Arabic, Amazigh
-          if (base === 18 && (form === "Grand Duchy" || form === "Duchy")) return "Emirate"; // Arabic
-          if (base === 7 && (form === "Grand Duchy" || form === "Duchy")) return "Despotate"; // Greek
-          if (base === 31 && (form === "Grand Duchy" || form === "Duchy")) return "Ulus"; // Mongolian
-          if (base === 16 && (form === "Grand Duchy" || form === "Duchy")) return "Horde"; // Turkic
-          if (base === 24 && (form === "Grand Duchy" || form === "Duchy")) return "Satrapy"; // Iranian
+          if (base === "mongolian" && (form === "Empire" || form === "Kingdom")) return "Khanate";
+          if (base === "turkish" && form === "Principality") return "Beylik";
+          if (base === "ruthenian" && (form === "Empire" || form === "Kingdom")) return "Tsardom";
+          if (base === "turkish" && (form === "Empire" || form === "Kingdom")) return "Khaganate";
+          if (base === "japanese" && (form === "Kingdom" || form === "Grand Duchy")) return "Shogunate";
+          if (["arabic", "amazigh"].includes(base) && form === "Empire") return "Caliphate";
+          if (base === "arabic" && (form === "Grand Duchy" || form === "Duchy")) return "Emirate";
+          if (base === "greek" && (form === "Grand Duchy" || form === "Duchy")) return "Despotate";
+          if (base === "mongolian" && (form === "Grand Duchy" || form === "Duchy")) return "Ulus";
+          if (base === "turkish" && (form === "Grand Duchy" || form === "Duchy")) return "Horde";
+          if (base === "iranian" && (form === "Grand Duchy" || form === "Duchy")) return "Satrapy";
           return form;
         }
 
@@ -1029,20 +1035,18 @@ class StatesModule {
         if (s.form === "Anarchy") return rw(anarchy);
 
         if (s.form === "Theocracy") {
-          // European
-          if ([0, 1, 2, 3, 4, 6, 8, 9, 13, 15, 20].includes(base)) {
+          if (european.includes(base)) {
             if (P(0.1)) return `Divine ${monarchy[tier]}`;
             if (tier < 2 && P(0.5)) return "Diocese";
             if (tier < 2 && P(0.5)) return "Bishopric";
           }
-          if (P(0.9) && [7, 5].includes(base)) {
-            // Greek, Ruthenian
+          if (P(0.9) && ["greek", "ruthenian"].includes(base)) {
             if (tier < 2) return "Eparchy";
             if (tier === 2) return "Exarchate";
             if (tier > 2) return "Patriarchate";
           }
-          if (P(0.9) && [21, 16].includes(base)) return "Imamah"; // Nigerian, Turkish
-          if (tier > 2 && P(0.8) && [18, 17, 28].includes(base)) return "Caliphate"; // Arabic, Amazigh, Swahili
+          if (P(0.9) && ["nigerian", "turkish"].includes(base)) return "Imamah";
+          if (tier > 2 && P(0.8) && ["arabic", "amazigh", "swahili"].includes(base)) return "Caliphate";
           return rw(theocracy);
         }
       };
@@ -1193,6 +1197,7 @@ class StatesModule {
       "Marches"
     ];
     if (!state.formName) return state.name;
+    if (state.name?.split(" ").includes(state.formName)) return state.name; // an ulus called Nugas Ulus
     if (!state.name && state.formName) return `The ${state.formName}`;
     const adjName = adjForms.includes(state.formName) && !/-| /.test(state.name);
     return adjName ? `${getAdjective(state.name)} ${state.formName}` : `${state.formName} of ${state.name}`;
@@ -1200,10 +1205,16 @@ class StatesModule {
 
   /** Rename a state; a custom full name or label keeps its pattern when the old name stands in it as a whole word */
   rename(stateId: number, name: string): void {
-    const state = pack.states[stateId];
-    if (!state || state.removed) throw new Error(`State ${stateId} does not exist`);
+    this.living(stateId); // before its culture is read
+    this.setName(stateId, { name, meaning: Toponyms.properOf({ type: "state", id: stateId }, name) });
+  }
+
+  /** Rename a state and set what the name says: with no meaning it is a proper name, whatever the old one said */
+  setName(stateId: number, { name, meaning }: Named): void {
+    const state = this.living(stateId);
     const old = state.name;
     state.name = requireName(name);
+    state.meaning = meaning;
     state.fullName = replaceWholeWord(state.fullName, old, state.name) ?? this.getFullName(state);
     if (state.label?.text) state.label.text = replaceWholeWord(state.label.text, old, state.name) ?? state.label.text;
   }
@@ -1249,7 +1260,7 @@ class StatesModule {
     this.living(stateId).expansionism = expansionism;
   }
 
-  /** Set a state's relation towards another; the other takes the inverse and the chronicle records the change */
+  /** Set a state's relation towards another; the other takes the inverse. A war, alliance or vassalage follows it */
   setRelation(stateId: number, otherId: number, relation: string): void {
     const [subject, object] = [this.living(stateId), this.living(otherId)];
     if (!subject.i || !object.i || subject === object) throw new Error("Relations are between two different states");
@@ -1259,24 +1270,7 @@ class StatesModule {
     object.diplomacy ??= [];
     subject.diplomacy[otherId] = relation;
     object.diplomacy[stateId] = getInverseRelation(relation); // an unchanged relation still repairs its inverse
-    if (old === relation) return;
-    this.getChronicle().push(this.getRelationRecord(stateId, otherId, old, relation));
-  }
-
-  /** The chronicle record of a state taking up a relation towards another */
-  getRelationRecord(subjectId: number, objectId: number, oldRelation: string | undefined, newRelation: string) {
-    const subject = pack.states[subjectId].name;
-    const object = pack.states[objectId].name;
-    const { title, text } = RELATIONS[newRelation].event ?? {
-      title: "Relations change",
-      text: () => `${subject}-${getAdjective(object)} relations changed to ${newRelation.toLowerCase()}`
-    };
-    if (oldRelation !== "Enemy") return [title, text(subject, object)];
-    return [
-      "War termination",
-      `${subject} and ${object} agreed to cease fire and signed a peace treaty`,
-      text(subject, object)
-    ];
+    if (old !== relation) Events.followRelations([[stateId, otherId]]);
   }
 
   /** Redraw state borders from their capitals, types and expansionism; provinces are regenerated */
@@ -1298,10 +1292,12 @@ class StatesModule {
     if (existing && burgs[existing].capital) throw new Error(`Burg ${existing} is already a capital`);
     const capital = existing || Burgs.add(x, y);
     const culture = cells.culture[center];
-    const basename = center % 5 === 0 ? burgs[capital].name! : Names.getCulture(culture);
+    const { name, meaning } = Toponyms.state(burgs[capital], culture);
     const coa = Emblems.generate(burgs[capital].coa, 0.4, null, cultures[culture].type);
     coa.shield = Emblems.getShield(culture, undefined);
-    return this.found(Names.getState(basename, culture), capital, coa, [center]);
+    const stateId = this.found(name, capital, coa, [center]);
+    pack.states[stateId].meaning = meaning;
+    return stateId;
   }
 
   /** A new state around a capital burg, taking the given cells from their state and provinces. Returns its id */
@@ -1328,11 +1324,6 @@ class StatesModule {
       return relation;
     });
     diplomacy.push("x");
-    if (overlord)
-      this.getChronicle().push([
-        "Independence declaration",
-        `${name} declared its independence from ${states[overlord].name}`
-      ]);
 
     const owned = new Set(stateCells);
     for (const cell of owned) {
@@ -1367,6 +1358,9 @@ class StatesModule {
     this.findNeighbors();
     this.collectStatistics();
     this.defineStateForms([i]);
+    Events.followRelations(
+      states.filter(state => state.i && state.i !== i).map(({ i: other }): [number, number] => [i, other])
+    );
     return i;
   }
 
@@ -1393,7 +1387,10 @@ class StatesModule {
     for (const other of pack.states)
       if (other.i && !other.removed && other.neighbors) other.neighbors = other.neighbors.filter(n => n !== stateId);
     pack.states[stateId] = { i: stateId, removed: true } as State;
+    Events.dropRegiments(ref => ref.state === stateId);
     this.pruneTariffs({ states: [stateId] });
+    Events.followState(stateId);
+    Events.forgetActs(stateId);
     this.collectStatistics();
   }
 
@@ -1409,19 +1406,21 @@ class StatesModule {
 
     ruling.military ??= [];
     ruling.provinces ??= [];
+    const moves: [RegimentRef, RegimentRef][] = [];
     for (const state of merged) {
       state.removed = true;
       delete state.label;
       if (state.tags?.length) {
         Tags.add(ruling, state.tags);
       }
-      for (const regiment of state.military ?? [])
-        ruling.military.push({
-          ...regiment,
-          i: Math.max(-1, ...ruling.military.map(({ i }) => i)) + 1,
-          state: rulingStateId,
-          tags: [...(regiment.tags ?? [])]
-        });
+      for (const regiment of state.military ?? []) {
+        const i = Math.max(-1, ...ruling.military.map(other => other.i)) + 1;
+        ruling.military.push({ ...regiment, i, state: rulingStateId, tags: [...(regiment.tags ?? [])] });
+        moves.push([
+          { state: state.i, i: regiment.i },
+          { state: rulingStateId, i }
+        ]);
+      }
       ruling.provinces.push(...(state.provinces ?? []).filter(province => !pack.provinces[province]?.removed));
       state.military = [];
       state.provinces = [];
@@ -1440,10 +1439,27 @@ class StatesModule {
     });
     this.pruneTariffs({ states: ids });
     this.movePollTax(rulingStateId, ids);
+    Events.moveRegiments(moves);
+    for (const id of ids) Events.followState(id);
+    this.logAnnexation(ruling, merged);
     this.findNeighbors();
     this.collectStatistics();
     this.getPoles();
     if (asProvinces) Provinces.getPoles();
+  }
+
+  /** "Annexation of Tiria by Angria"; merged again in the same sitting, the event names them all */
+  private logAnnexation(ruling: State, merged: State[]): void {
+    const key = `annexation:${ruling.i}`;
+    const earlier = Events.currentAct(key)?.states?.slice(1) ?? [];
+    const all = [...new Set([...earlier, ...merged.map(state => state.i)])];
+    const names = all.map(id => pack.states[id].name);
+    const listed = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+    Events.logAct(key, {
+      name: `Annexation of ${listed} by ${ruling.name}`,
+      states: [ruling.i, ...all],
+      tag: "annexation"
+    });
   }
 
   /** Last run's rural poll tax, kept per market by state, follows the lands to their new ruler */
@@ -1634,24 +1650,6 @@ class StatesModule {
     state.tags = Tags.set(state, tags);
   }
 
-  /** Replace a chronicle entry with text lines, the first being its title. Index -1 adds an entry after any the batch records before it (setRelation does); no lines removes it */
-  setChronicleEntry(index: number, lines: string[]): void {
-    pack.states[0].diplomacy ??= [];
-    const chronicle = this.getChronicle();
-    if (index === -1) index = chronicle.length;
-    if (!Number.isInteger(index) || index < 0 || index > chronicle.length)
-      throw new Error(
-        `Chronicle entry ${index} does not exist: there are ${chronicle.length}, counted from 0. Index -1 adds one`
-      );
-    if (!Array.isArray(lines) || lines.some(line => typeof line !== "string" || !line.trim()))
-      throw new Error("A chronicle entry is a list of non-empty text lines");
-    if (!lines.length) {
-      if (index < chronicle.length) chronicle.splice(index, 1);
-      return;
-    }
-    chronicle[index] = lines.map(line => escapeHtml(line.trim()));
-  }
-
   /** Give land cells to a state, or to neutral lands with id 0, with their burgs. Provinces follow: a province wholly taken changes owner, a split one is divided */
   setCells(stateId: number, cellIds: number[]): void {
     this.living(stateId);
@@ -1713,8 +1711,11 @@ class StatesModule {
       const burgId = burgCell ? cells.burg[burgCell] : 0;
       const burg = burgId ? burgs[burgId] : null;
       const culture = cells.culture[center];
-      const nameByBurg = burgCell && P(0.5);
-      const name = nameByBurg ? burg!.name! : old.name || Names.getState(Names.getCultureShort(culture), culture);
+      const taken = Toponyms.landNames(); // the old name too, while its province stands
+      const isFree = (name?: string) => Boolean(name) && !taken.has(name);
+      const nameByBurg = P(0.5) && isFree(burg?.name);
+      const named = nameByBurg ? burg! : isFree(old.name) ? old : Toponyms.land(culture, taken);
+      const name = named.name!;
       const formName = burgCell && old.formName ? old.formName : ra(["Zone", "Area", "Territory", "Province"]);
       const type = Burgs.getType(center, burg?.port);
       const coa = Emblems.generate(burg?.coa || states[stateId].coa, nameByBurg ? 0.8 : 0.4, burg ? null : 0.9, type);
@@ -1725,6 +1726,7 @@ class StatesModule {
         center,
         burg: burgId,
         name,
+        meaning: named.meaning,
         formName,
         fullName: `${name} ${formName}`,
         color: getMixedColor(states[stateId].color!),

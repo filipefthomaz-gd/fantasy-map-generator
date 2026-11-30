@@ -1,4 +1,4 @@
-import { Names } from "@/model/society/names-generator";
+import { Names } from "@/model/society/names/names-generator";
 import { getColors, getRandomColor } from "@/utils/color-utils";
 import type { Feature } from "./features-generator";
 

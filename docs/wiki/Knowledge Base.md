@@ -300,9 +300,25 @@ You can ask questions here or go to our Discord server. If you want a basic guid
 
 We have a Reddit community on https://www.reddit.com/r/FantasyMapGenerator
 
+### Where is the history of my map: its wars, battles and treaties?
+
+Open Tools -> Chronicle. It lists every war, battle, alliance and vassalage and the events you write yourself in order of time, searchable by name or #tag and filterable by type and state. Wars begin and end with the Enemy relation of their states, battles you apply in the Battle Simulator are kept there with their day and time (states not at war get a war of that year for them), and independence, mergers, ceded provinces and moved capitals write themselves down. Click the pencil of an event to edit its name, dates (down to the day and time), sides and tags in the Chronicle Record Editor, or its book to write its note. Add your own with the plus button and set its Type (event, war, battle, alliance or vassalage) in its record. Years before the era read like 45 BWE (45 before Winter Era). It replaced the Relations history: an older map keeps that text as one event named Relations history
+
+### Can I watch a battle again after applying it?
+
+Yes. Open Tools -> Chronicle (a war's battles are under its arrow), or click the battle in the battles list of a regiment in its editor, which opens the Chronicle on it. The play button of its row, or of its record, opens it in the Battle Simulator to replay it from its start and export it as an animation or a report. Only battles have the button, and it is active only for those you played: battles you wrote by hand have no replay. The pencil opens its record, where the Summary button shows its result again. Watching changes nothing on the map. If the ground, the units or the rules changed since, the battle may play out otherwise; the screen says so and the recorded result stands
+
 ### Can I create a battle between armies?
 
-Yes, with the Battle Simulator. Click a regiment, press Attack foreign regiment and click a regiment of another state: the attacker moves to it and the battle opens. Unit power, set in the Military units editor, decides the strength
+Yes, with the Battle Simulator. Click a regiment, press Attack foreign regiment and click a regiment of another state: the attacker moves to it and the battle opens. The attack, defense, speed, range and morale of the units, set in the Military units editor, decide how they fight. The battle is played on a battle plan drawn from the map around it: troops move, shoot and fight by themselves, and the ground, flanks, morale and energy matter: slopes slow troops and weaken their footing, cliffs on rugged ground bar the way but for gaps and gullies, shooters reach further from above, and troops tire by marching and fighting and recover at rest. The weather button sets clear sky, rain, heavy rain, snow or fog, and mud, ice and heat: rain, snow and fog shorten how far troops see and so how far they shoot, rain and snow weaken shots, mud slows troops off the roads, ice slows them and lets them cross frozen rivers anywhere, and heat tires them twice as fast. Each side has a die, rolled once as the battle opens: fortune makes its blows weaker or stronger, from ×0.5 to ×1.5 by default, so the stronger army does not always win; Configure Battle sets how much it weighs, 0 for no dice. A battle starts at an hour of the day, mostly by day; click the clock before the start to change it: at night troops see a foe only some 120 m off, carry torches, and ambushers and stormers get closer unseen. Space starts and pauses it; paused, regiments can be added, a side given another order or battalions commanded. Zoom with the wheel and drag with the right mouse button to look round. The cog opens Configure Battle: what is drawn, side colors, the events it pauses at, the simulation numbers, and the export as a GIF, an animated SVG or a battle report page with keyframes
+
+### Can troops dig in or build field works in a battle?
+
+Yes. A side that holds its ground builds works before its first line: wagons (against a foe strong in riders and shooters; each stretch built in 80 seconds by a battalion that comes up to it; a line turned back at its ends to a half circle, closed behind the army against a foe strong in riders, or a full ring in a Wagenburg), a ditch (8 minutes, against foot) or stakes (2 minutes, when there is no time for more). Its general orders it himself when there is time, and the order shows as Fortify; you can also give the Fortify order by hand from the side's actions. A stretch counts only once it is finished. Riders cannot cross stakes or wagons nor fight over them, nobody of the foe crosses wagons, a ditch slows everybody astride it to a ford's pace, and only wagons shelter: blows and shots over them are half as hard; a charge over any work has no impetus. Works shelter only from the front, a side's own works never hinder it but for a ditch, and every engine in range knocks down a stretch of wagons a round: a general with engines stands off till they have knocked two gaps, then goes in by them. In a field battle either side may build, in a siege the besiegers, in a landing the defenders. Before the start the Dug in checkbox in a side's actions starts it behind finished works; besiegers ringing a burg in and defenders ready at the shore of a landing are dug in by default
+
+### How big is a battle and how long does it last?
+
+The battle plan is in real lengths: a battalion stands a metre a man across five ranks, 60 m wide for 300 men, and the plan is about 23 battalion fronts wide, 1.4 × 0.8 km for battalions of 300 and up to 4.5 km wide for the biggest battles; burgs are at true size, about 100 m² a dweller (1.6 km across for 20,000 people), and a siege plan takes in the whole burg and the land round it as far as the besiegers stand off the walls, out of the garrison's bowshot. The screen shows the field's size and a scale bar in the map's units. A step of the battle is 8 seconds and a round 48 seconds: the clock under the plan and the battle log show the time of day. Units march at their real speed, 4.3 km/h on foot and 12.6 km/h mounted by default, and charge at three times it for the last 30 to 85 m; bows shoot about 160 m, artillery 380 m. A battle of the default size takes some 20 minutes, a big one about an hour. The speed buttons play it 25 to 200 times as fast as real time. Speeds are set in km/h and ranges in metres in the Military units editor
 
 ### How can I upload a new icon for cities?
 
@@ -326,11 +342,11 @@ To create a new country open the States editor: Go to "Tools" -> "States". Look 
 
 ### How can I invade one country to another?
 
-Open Tools -> States, click the brush button and paint the invader's state over the conquered land. To mark the war, set the states as Enemy in the Diplomacy editor or add markers
+Open Tools -> States, click the brush button and paint the invader's state over the conquered land. To mark the war, set the states as Enemy in the Diplomacy editor: the war is then kept in the Chronicle (Tools -> Chronicle), where you can date it, write its note and add its battles
 
 ### I would like to use my own list of names for States, Provinces, and Burgs. How can I do it?
 
-Create a namesbase in Tools -> Namesbase (or upload a .txt list) and assign it to a culture in the Cultures Editor; new names for that culture come from it. To rename existing entries in bulk, download the overview table as .csv, edit the names and upload it back
+Create a namesbase in Tools -> Namesbase (or upload a .txt list) and assign it to a culture in the Cultures Editor; new names for that culture come from it. To rename existing entries in bulk, download the overview table as .csv, edit the names and upload it back. A renamed place loses its old meaning; to give it a new one, edit its Meaning cell too, such as "owner-generic: ~Eadric, town"
 
 ### Is it possible to use the map generator to create a fantasy map based on an actual city map?
 
@@ -390,7 +406,31 @@ The Ice layer is generated from temperature with a fixed threshold, so the start
 
 ### How can I regenerate name of a particular state?
 
-Go to Tools -> edit States. Click the State name, you'll see 2 buttons, a refresh icon and a book icon, click the book icon to re-roll the name using the namesbase of its culture: click the refresh icon if you just want a random name
+Go to Tools -> edit States and click the state's name. In the name editor, the book button (Generate culture-specific name) coins a new name in the namesbase of the state's culture, and the globe button (Generate random name) does the same in any namesbase in use on the map
+
+### What does the Meaning line under a name mean?
+
+Burgs, states, provinces, rivers, lakes, islands and seas are named in two steps. The generator first decides what the name means from what is at the place, such as Birch Town for a town by a birch forest or Eadric's Farm for a farm founded by Eadric. Then the namesbase of the culture says it in its language: Birkton in English, Berezin in Ruthenian. The Name Editor, opened by the pencil beside a name, shows that meaning and lets you change it, or write your own, such as "Where the dragon fell", with Custom in the Meaning list; Proper (no meaning) leaves a name without one. The name and the meaning are stored apart, so a name you type is never overwritten and may say something other than its meaning. Seas belong to no culture: their meaning is a describing word such as Misty, said in English. Routes, markers and religions have no meanings. See https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Names
+
+### Can I see a name in another language?
+
+Yes. Open the Name Editor: the pencil beside the name in a burg, river, lake or route editor, or a click on the name of a state, province or feature in its table. It is also where a name is typed. Select a namesbase in Name base: it shows how the people of that base would say the name, and the check mark takes it. The crossed arrows then say its meaning in the words of that base instead
+
+### I renamed a river. Why does the Generator offer to rename burgs?
+
+Burgs named after the river, such as Exmouth on the Exe, say its name. When you rename a river, lake, burg, state or province in the Name Editor, the places named after it are offered the new name: the burgs on the river or lake, a New Barton beside Barton, the colonies named after a land. Press Rename to take the new names, or Cancel to keep the old ones. A place whose name you typed yourself is not offered one.
+
+### Can I turn off semantic names and get the old names back?
+
+Yes. In Options, set Names to Generated: places get plain names made by the namesbase's Markov chain, as before v1.160.0, and states get a generated root with the base's land suffix, such as Frankia. Picked takes burg, island, river and lake names from the namesbase lists as they are written and generates more once a list runs out. Semantic, the default, gives names with meanings. The setting is saved with the map and kept for new maps. It applies to names given from then on: generate a new map, or regenerate names with the arrows next to the namesbase in Tools -> Cultures or in the Burgs overview
+
+### Why don't the names of my own namesbase mean what the Meaning says?
+
+Every built-in namesbase has its words written: the real-world ones their real place-name words, so New Town is Neuhausen in German, Neuvy in French and Mji Mpya in Swahili; Human Generic builds on English with high-fantasy words, such as Black Keep, Aldric's Watch and Greyhaven. The fantasy bases (Sindarin, Quenya, Dark Elven, Dwarven, Giant, Orc, Goblin, Dovahzul, Valyrian, Dothraki, Arachnid, Serpents, Gnome, Infernal, Celestial) have words of their own invented tongues for the common concepts, so a Sindarin Calenost means green city and a Dwarven Azgalgathol iron fort. Robotic names places with codes in capitals, such as SDC-23-L, and states with abbreviations, such as KZD-NET (land of KZD); other peoples keep its codes as they are. Sindarin was called Elven before and Dovahzul Draconic: both now hold the words of the tongue they are named after. The description in Tools -> Namesbase says what each base is made of. A namesbase you add has no words yet: it says a meaning with endings and words found in its own list of place names, so the names sound right but mean nothing to a speaker. A concept a built-in base has no word for is said the same way. The meaning is still kept, and a base gets real words once someone writes its Lexicon tab in Tools -> Namesbase. How to write one: https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Names
+
+### How do I create my own namesbase?
+
+Open Tools -> Namesbase and press Add. Name the base and replace the example list of places on the Names tab with a few hundred real place names, commas between; set the lengths beside the list to the range of those names and add male and female names below. Press Analyze to check the list. Then in Tools -> Cultures pick the base for a culture and click the arrows next to it to rename its burgs. The names will sound like the language; writing the Lexicon tab makes them mean something too. Your namesbases are saved with the map and new maps start with them; to use one in another saved map, download it and upload it there. To change a built-in namesbase, edit a copy: a changed built-in one gets no updates. Guide: https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Names
 
 ### How to create landmass on an already generated map?
 
@@ -598,7 +638,7 @@ Let's find out. Open Tools -> edit States. Make sure the list of states is sorte
 
 ### How can I start a battle?
 
-To start a battle ensure the Military layer is on. Then click on any Regiment and press the button to attack. Then select a regiment you want to attack. It will open the Battle Simulation dialog, where you can add more regiments, change battle settings and simulate the battle
+To start a battle ensure the Military layer is on. Then click on any Regiment and press the button to attack. Then select a regiment you want to attack. It will open the Battle Simulator with both armies drawn up on a battle plan. Optionally drag troops to change the deployment, add more regiments, change the battle type, give a side an order or change its morale, then press play to watch the battle. Apply the result to take the casualties from the regiments and put a battlefield marker on the map.
 
 ### How do I color multiple nations?
 
@@ -1138,7 +1178,7 @@ Yes, Tools -> Features (Shift + F) lists every island, lake and ocean with its t
 
 ### How do I rename an island or a landmass?
 
-Open Tools -> Features (Shift + F) and type the new name in its row. To show the name on the map, add a label with Tools -> Add -> Label (Shift + 2)
+Open Tools -> Features (Shift + F) and click the name in its row: the Name Editor opens, where you type or generate the new name. To show the name on the map, add a label with Tools -> Add -> Label (Shift + 2)
 
 ### Why can't I add or delete a feature in the Features Overview?
 
