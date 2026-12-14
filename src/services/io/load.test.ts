@@ -38,12 +38,12 @@ describe("normalizeForkLayout", () => {
     expect(data).toEqual(save(upstreamLines));
   });
 
-  it("reads fork saves of v1.160 after upstream's events", () => {
+  it.each(["1.160.0", "1.162.0"])("reads fork saves of v%s after upstream's events", version => {
     const data = save(57, 57);
     data[31] = ""; // name bases are in the settings since v1.160
     data[56] = '[{"type":"war"}]';
 
-    expect(normalizeForkLayout(data, "1.160.0")).toEqual(fork);
+    expect(normalizeForkLayout(data, version)).toEqual(fork);
     expect(data).toHaveLength(57);
     expect(data[56]).toBe('[{"type":"war"}]');
   });
@@ -53,7 +53,9 @@ describe("normalizeForkLayout", () => {
     ["1.156.0", 54],
     ["1.158.0", 56],
     ["1.159.0", 57],
-    ["1.160.0", 57]
+    ["1.160.0", 57],
+    ["1.161.0", 57],
+    ["1.162.0", 57]
   ])("finds no fork lines in upstream saves of v%s", (version, upstreamLines) => {
     const data = save(upstreamLines);
     expect(normalizeForkLayout(data, version)).toEqual(none);

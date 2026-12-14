@@ -1,6 +1,6 @@
 import { RESOURCES, Resources } from "@/model/physical/resources-generator";
+import type { Layer } from "@/renderers/layer";
 import { log } from "@/utils/logger";
-import { ensureEl } from "@/utils/node-utils";
 import { getIsolines } from "@/utils/path-utils";
 import { buildFillPaths } from "./isoline-fills";
 
@@ -8,7 +8,7 @@ const TARGET_ICONS = 600; // emoji icons are sampled so the layer stays readable
 const EMOJI_FONTS = "'Apple Color Emoji','Noto Color Emoji','Segoe UI Emoji','Segoe UI Symbol',sans-serif";
 
 /** Colored fills per resource, masked to land, with sampled emoji icons labelling the regions */
-export function drawResources(): void {
+export function drawResources(layer: Layer): void {
   log.time("drawResources");
   const { cells } = pack;
   if (!cells.resource) Resources.generate();
@@ -29,7 +29,7 @@ export function drawResources(): void {
     .join("");
 
   // fills are masked to land; icons sit outside the mask so they always render
-  ensureEl("resources").innerHTML =
+  layer.getEl().innerHTML =
     `<g mask="url(#land)">${fills}</g>` +
     `<g id="resourceIcons" font-family="${EMOJI_FONTS}" pointer-events="none">${icons}</g>`;
   log.timeEnd("drawResources");

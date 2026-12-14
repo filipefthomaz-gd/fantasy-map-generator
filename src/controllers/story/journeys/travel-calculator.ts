@@ -11,7 +11,7 @@ import { convertSpeed, getDistanceUnit } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import type { JourneyPoint } from "@/types/journey";
 import { Dialog } from "@/ui/dialog/dialog";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { FlatQueue } from "@/utils/flat-queue";
 import { ensureEl } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
@@ -287,8 +287,14 @@ function runCalculation(): void {
   const fromId = +ensureEl<HTMLSelectElement>("travelFrom").value;
   const toId = +ensureEl<HTMLSelectElement>("travelTo").value;
 
-  if (!fromId || !toId) return void tip("Please select two burgs", false, "error");
-  if (fromId === toId) return void tip("Origin and destination are the same burg", false, "error");
+  if (!fromId || !toId) {
+    toast("Please select two burgs", "error");
+    return;
+  }
+  if (fromId === toId) {
+    toast("Origin and destination are the same burg", "error");
+    return;
+  }
 
   const b1 = pack.burgs[fromId];
   const b2 = pack.burgs[toId];

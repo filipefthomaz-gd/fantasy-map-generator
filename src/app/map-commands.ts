@@ -40,8 +40,9 @@ import { copyMapURL } from "@/services/url-params";
 import { confirmCleanupData } from "@/services/versioning";
 import { Dialog } from "@/ui/dialog/dialog";
 import { closeEntityDialogs, refreshEditors } from "@/ui/dialog/dialog-helpers";
+import { checkbox } from "@/ui/elements/checkbox";
 import { changeMapZoom, resetZoom } from "@/ui/map/zoom";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { isCtrlClick } from "@/utils/common-utils";
 import { t } from "@/utils/i18n";
 import { ensureEl, findEl } from "@/utils/node-utils";
@@ -128,10 +129,10 @@ export const MAP_COMMANDS: MapCommand[] = [
   },
   {
     id: "editStatesButton",
-    name: t("States Editor"),
+    name: t("States Overview"),
     link: true,
     aliases: "countries kingdoms nations",
-    run: () => Controllers.StatesEditor.open()
+    run: () => Controllers.StatesOverview.open()
   },
   {
     id: "overviewBurgsButton",
@@ -499,7 +500,7 @@ export const MAP_COMMANDS: MapCommand[] = [
     name: t("States bubble chart"),
     link: true,
     aliases: "countries kingdoms area population bubble",
-    run: () => Controllers.StatesEditor.showChart()
+    run: () => Controllers.StatesOverview.showChart()
   },
   {
     id: "showProvincesChart",
@@ -873,8 +874,7 @@ function confirmRegeneration(id: string, action: () => unknown): void {
     message: regenerationMessage(
       "",
       /* html */ `<div>
-        <input id="regenerateDontAsk" class="checkbox" type="checkbox" />
-        <label for="regenerateDontAsk" class="checkbox-label"><i>${t("Do not ask again")}</i></label>
+        ${checkbox("regenerateDontAsk", `<i>${t("Do not ask again")}</i>`)}
       </div>`
     ),
     confirm: t("Proceed"),
@@ -905,8 +905,7 @@ export function openEconomyRegeneration(preset: EconomyPart[]): void {
     message: regenerationMessage(
       /*html*/ `<div style="display: flex; flex-direction: column; gap: 0.3em;">${ECONOMY_PARTS.map(
         part => /* html */ `<div>
-      <input id="regeneratePart-${part}" class="checkbox" type="checkbox" ${preset.includes(part) ? "checked" : ""} />
-      <label for="regeneratePart-${part}" class="checkbox-label">${labels[part]}</label>
+      ${checkbox(`regeneratePart-${part}`, labels[part], preset.includes(part) ? "checked" : "")}
     </div>`
       ).join("")}</div>`
     ),
@@ -1019,8 +1018,8 @@ function regeneratePopulation(): void {
 
 function regenerateStates(): void {
   const { warning, error } = States.regenerate();
-  if (error) return void tip(error, false, "error");
-  if (warning) tip(warning, false, "warn");
+  if (error) return void toast(error, "error");
+  if (warning) toast(warning, "warn");
 
   Production.regenerate(); // the new states tax the deals
   Military.regenerate(); // after the economy, as armies are equipped from what their states consume

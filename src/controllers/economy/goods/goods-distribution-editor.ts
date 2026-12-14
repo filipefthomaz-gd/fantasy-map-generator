@@ -1,7 +1,7 @@
 import { Goods } from "@/model/economy/goods-generator";
 import { convertTemperature, getHeight } from "@/model/units";
 import { Dialog } from "@/ui/dialog/dialog";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { Catalog, t } from "@/utils/i18n";
 import { ensureEl } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
@@ -182,7 +182,7 @@ function createDefaultCondition(): DistCondition {
 function open(onApply: (distribution: string) => void, initialExpression = "") {
   const parsed = parseExpression(initialExpression);
   if (initialExpression && !parsed) {
-    tip(t("This distribution is too complex for the visual editor"), false, "error", 5000);
+    toast(t("This distribution is too complex for the visual editor"), "error");
     return; // a blank builder would replace it on Apply
   }
   const groups: DistCondition[][] = parsed ?? [[createDefaultCondition()]];
@@ -847,12 +847,13 @@ function countMatchingCells(distribution: string): string {
   let cells = 0;
 
   try {
-    const methods = Goods.getMethods();
+    let current = 0;
+    const methods = Goods.getMethods(() => current);
     const allMethods = `{${Object.keys(methods).join(", ")}}`;
     const spread = new Function(allMethods, `return ${distribution}`);
     for (const cellId of pack.cells.i) {
-      const eligible = spread(Goods.getMethods(cellId));
-      if (eligible) cells++;
+      current = cellId;
+      if (spread(methods)) cells++;
     }
   } catch {
     return "invalid";

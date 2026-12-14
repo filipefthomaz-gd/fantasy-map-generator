@@ -28,7 +28,7 @@ import { Csv } from "@/services/io/csv";
 import { speak } from "@/services/speech";
 import { developmentTip } from "@/ui/development-view";
 import { Dialog } from "@/ui/dialog/dialog";
-import { closeEntityDialogs, nameEditButton, noteIcon } from "@/ui/dialog/dialog-helpers";
+import { closeEntityDialogs, nameEditButton, noteIcon, speakButton } from "@/ui/dialog/dialog-helpers";
 import { applyLineHighlighting } from "@/ui/dialog/highlighting";
 import { bindColumnSorting, sortDataByColumns } from "@/ui/dialog/sorting";
 import { dialogState } from "@/ui/dialog/state";
@@ -47,12 +47,14 @@ import {
   prosperityTip,
   renderProsperityPercent
 } from "@/ui/economy-view";
+import { checkbox } from "@/ui/elements/checkbox";
 import type { FillBoxElement } from "@/ui/elements/fill-box";
 import { createAnnexMode } from "@/ui/map/annex-mode";
 import { highlightElement, highlightOutline } from "@/ui/map/highlight";
 import { applyDefaultViewboxEvents } from "@/ui/map/viewbox-events";
 import { zoomTo } from "@/ui/map/zoom";
-import { clearMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { groupByValue, unique } from "@/utils/array-utils";
 import { getRandomColor } from "@/utils/color-utils";
 import { isLand } from "@/utils/height-utils";
@@ -233,7 +235,8 @@ function open(): void {
     title: t("Provinces Editor"),
     width: "fit-content",
     onClose: closeProvincesEditor,
-    position
+    position,
+    onRefresh: refreshProvincesEditor
   });
 }
 
@@ -372,7 +375,7 @@ function renderDialog(): void {
     else if (cl.contains("provinceStability")) void Controllers.StabilityOverview.open(stateId);
     else if (cl.contains("provinceEconomy")) void Controllers.EconomyOverview.open("province", p);
     else if (cl.contains("icon-target"))
-      highlightElement(select<SVGGElement, unknown>("#provs").select(`#province${p}`).node() as Element, 8);
+      highlightElement(select(Layers.get("provinces").find()).select(`#province${p}`).node() as Element, 8);
     else if (cl.contains("icon-pin")) toggleFog(p, cl);
     else if (cl.contains("icon-book")) void Controllers.NotesEditor.open({ type: "province", id: p });
     else if (cl.contains("icon-trash-empty")) removeProvince(p);
@@ -583,7 +586,7 @@ function provinceHighlightOn(event: Event): void {
   if (!Layers.isOn("provinces")) return;
   if (options.app.mode) return;
   const animate = transition().duration(2000).ease(easeSinIn);
-  select<SVGGElement, unknown>("#provs")
+  select(Layers.get("provinces").find())
     .select(`#province${province}`)
     .raise()
     .transition(animate)
@@ -600,15 +603,15 @@ function provinceHighlightOff(event?: Event): void {
   }
 
   if (!Layers.isOn("provinces") || !province) {
-    select("#debug").selectAll(".highlight").remove();
+    select(Layers.get("debug").find()).selectAll(".highlight").remove();
     return;
   }
-  select<SVGGElement, unknown>("#provs")
+  select(Layers.get("provinces").find())
     .select(`#province${province}`)
     .transition()
     .attr("stroke-width", null)
     .attr("stroke", null);
-  select("#debug").selectAll(".highlight").remove();
+  select(Layers.get("debug").find()).selectAll(".highlight").remove();
 }
 
 function changeFill(fillBox: FillBoxElement): void {
@@ -651,7 +654,7 @@ function declareProvinceIndependence(provinceId: number): [number, number] | und
     removeEmblem("province", provinceId);
     return [oldStateId, newStateId];
   } catch (error) {
-    tip(errorText(error), false, "error");
+    toast(errorText(error), "error");
   }
 }
 
@@ -665,14 +668,14 @@ function updateStatesPostRelease(oldStates: number[], newStates: number[]): void
 
   unfog();
   Dialog.closeAll();
-  void Controllers.StatesEditor.open();
+  void Controllers.StatesOverview.open();
 }
 
 function changePopulation(province: number): void {
   const p = pack.provinces[province];
   const cells = pack.cells.i.filter(i => pack.cells.province[i] === province);
   if (!cells.length) {
-    tip(t("No cells, cannot change population"), false, "error");
+    toast(t("No cells, cannot change population"), "error");
     return;
   }
   const rural = rn(p.rural! * options.map.units.population.scale);
@@ -714,7 +717,7 @@ function changePopulation(province: number): void {
     try {
       Provinces.setPopulation(province, +ruralPop.value || 0, +urbanPop.value || 0);
     } catch (error) {
-      tip(errorText(error), false, "error");
+      toast(errorText(error), "error");
       return;
     }
     Layers.draw("population");
@@ -723,7 +726,7 @@ function changePopulation(province: number): void {
 }
 
 function toggleFog(p: number, cl: DOMTokenList): void {
-  const path = select<SVGGElement, unknown>("#provs").select(`#province${p}`).attr("d");
+  const path = select(Layers.get("provinces").find()).select(`#province${p}`).attr("d");
   const id = `focusProvince${p}`;
   if (cl.contains("inactive")) fog(id, path);
   else unfog(id);
@@ -741,7 +744,7 @@ function removeProvince(p: number): void {
       unfog(`focusProvince${p}`);
       removeEmblem("province", p);
 
-      const g = select<SVGGElement, unknown>("#provs").select("#provincesBody");
+      const g = select(Layers.get("provinces").find()).select("#provincesBody");
       g.select(`#province${p}`).remove();
       g.select(`#province-gap${p}`).remove();
       Layers.draw("borders");
@@ -796,6 +799,9 @@ function editProvinceForm(province: number): void {
 function renderFormEditor(): void {
   Dialog.destroy("provinceFormEditor");
   const formEditorHtml = /* html */ `<div id="provinceFormEditor" class="dialog" data-province="0">
+      <style>
+        #provinceFormEditor div.label { display: inline-block; width: 5.5em; padding: 0.3em 0; }
+      </style>
       <div>
         <div class="label">${t("Short name")}:</div>
         <span id="provinceFormEditorName"></span>
@@ -863,7 +869,7 @@ function renderFormEditor(): void {
           spellcheck="false"
           style="width: 11em"
         />
-        <span id="provinceFormEditorFullSpeak" data-tip="${sentences(t("Speak the name"), t("You can change voice and language in options"))}" class="speaker">🔊</span>
+        ${speakButton("provinceFormEditorFullSpeak")}
         <span
           id="provinceFormEditorFullRegenerate"
           data-tip="${t("Click to re-generate full name")}"
@@ -967,12 +973,16 @@ function showChart(): void {
 
   // prepare svg
   const chart = document.createElement("div");
-  chart.innerHTML = /* html */ `<select id="provincesTreeType" style="display:block; margin-left:13px; font-size:11px">
+  chart.innerHTML = /* html */ `<style>
+    #provincesTree text { pointer-events: none; user-select: none; stroke: none; font-size: 11px }
+    #provincesTree .selected { stroke: #c13119; stroke-width: 2 }
+  </style>
+  <select id="provincesTreeType" style="display:block; margin-left:13px; font-size:11px">
     <option value="area" selected>${t("Area")}</option>
     <option value="population">${t("Total population")}</option>
     <option value="rural">${t("Rural population")}</option>
     <option value="urban">${t("Urban population")}</option>
-  </select><div id='provinceInfo' class='chartInfo'>&#8205;</div>`;
+  </select><div id='provinceInfo' style="text-align: center; font-family: var(--sans-serif); font-style: italic; font-size: 12px">&#8205;</div>`;
   const svg = select(chart)
     .insert("svg", "#provinceInfo")
     .attr("id", "provincesTree")
@@ -1147,11 +1157,7 @@ function openPaintEditor(): void {
       if (!isLand(cell, pack) || !pack.cells.state[cell]) return false;
       if (pack.cells.state[cell] !== pack.provinces[nextProvince].state) return false;
       if (!currentProvince || cell !== pack.provinces[currentProvince].center) return true;
-      tip(
-        t("Province center cannot be assigned to a different region. Please remove the province first"),
-        false,
-        "error"
-      );
+      toast(t("Province center cannot be assigned to a different region. Please remove the province first"), "error");
       return false;
     },
     dontOverrideControl: true,
@@ -1176,7 +1182,7 @@ function enterAddProvinceMode(this: HTMLElement): void {
 
   options.app.mode = "addProvince";
   this.classList.add("pressed");
-  tip(t("Click on the map to place a new province center"), true);
+  StatusLine.pin("provinceAdd", t("Click on the map to place a new province center"));
   select<SVGElement, unknown>("#viewbox").style("cursor", "crosshair").on("click", addProvince);
   ensureEl("provincesBodySection")
     .querySelectorAll<HTMLElement>("div > input, select, span, svg")
@@ -1191,7 +1197,7 @@ function addProvince(this: SVGElement, event: MouseEvent): void {
   try {
     province = Provinces.add(x, y);
   } catch (error) {
-    tip(errorText(error), false, "error");
+    toast(errorText(error), "error");
     return;
   }
   if (event.shiftKey === false) exitAddProvinceMode();
@@ -1209,7 +1215,7 @@ function addProvince(this: SVGElement, event: MouseEvent): void {
 function exitAddProvinceMode(): void {
   options.app.mode = null;
   applyDefaultViewboxEvents();
-  clearMainTip();
+  StatusLine.unpin("provinceAdd");
   ensureEl("provincesBodySection")
     .querySelectorAll<HTMLElement>("div > input, select, span, svg")
     .forEach(e => {
@@ -1279,7 +1285,7 @@ function removeAllProvinces(): void {
 
       unfog();
       Layers.draw("borders");
-      select<SVGGElement, unknown>("#provs").select("#provincesBody").remove();
+      select(Layers.get("provinces").find()).select("#provincesBody").remove();
       Layers.hide("provinces");
       Layers.draw("labels");
 
@@ -1316,8 +1322,7 @@ function openProvinceMergeDialog(): void {
       p => /* html */ `
     <div data-id="${p.i}" data-tip="${p.fullName || p.name}" style="cursor:default">
       <input type="radio" name="rulingProvince" value="${p.i}" />
-      <input id="selectProvince${p.i}" class="checkbox" type="checkbox" name="provincesToMerge" value="${p.i}" />
-      <label for="selectProvince${p.i}" class="checkbox-label"><fill-box fill="${p.color}" disabled></fill-box>${provinceEmblem(p.i)}${p.name}</label>
+      ${checkbox(`selectProvince${p.i}`, `<fill-box fill="${p.color}" disabled></fill-box>${provinceEmblem(p.i)}${p.name}`, `name="provincesToMerge" value="${p.i}"`)}
     </div>
   `
     )
@@ -1345,7 +1350,7 @@ function openProvinceMergeDialog(): void {
           const formData = new FormData(ensureEl<HTMLFormElement>("mergeProvincesForm"));
           const primaryProvinceId = Number(formData.get("rulingProvince"));
           if (!primaryProvinceId) {
-            tip(t("Please select a province to merge into"), false, "error");
+            toast(t("Please select a province to merge into"), "error");
             return false;
           }
 
@@ -1354,7 +1359,7 @@ function openProvinceMergeDialog(): void {
             .map(Number)
             .filter(provinceId => provinceId !== primaryProvinceId);
           if (!provincesToMergeIds.length) {
-            tip(t("Please select several provinces to merge"), false, "error");
+            toast(t("Please select several provinces to merge"), "error");
             return false;
           }
 
@@ -1431,7 +1436,7 @@ function highlightProvinceOnMergeHover(event: Event): void {
   if (!Layers.isOn("provinces")) return;
   const province = +(event.currentTarget as HTMLElement).dataset.id!;
   if (!province) return;
-  const d = select<SVGGElement, unknown>("#provs").select(`#province${province}`).attr("d");
+  const d = select(Layers.get("provinces").find()).select(`#province${province}`).attr("d");
   if (!d) return;
 
   provinceHighlightOff(event);
@@ -1452,7 +1457,7 @@ function mergeProvinces(ids: number[], primary: number): void {
 
   Layers.draw("provinces", "borders", "labels");
   unfog();
-  select("#debug").selectAll(".highlight").remove();
+  select(Layers.get("debug").find()).selectAll(".highlight").remove();
   refreshProvincesEditor();
 }
 

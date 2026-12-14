@@ -9,15 +9,14 @@ import { Layers } from "@/renderers/layers";
 import type { Journey, JourneyPoint, JourneySegment } from "@/types/journey";
 import { Dialog } from "@/ui/dialog/dialog";
 import { applyDefaultViewboxEvents } from "@/ui/map/viewbox-events";
-import { clearMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { sentences, t } from "@/utils/i18n";
 import { createEl, ensureEl, findEl, getPointer } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
 
 const OVERLAY_ID = "journeyOverlay";
-const ERROR_TIP_TIME = 8000;
-
-const warn = (message: string) => tip(message, true, "error", ERROR_TIP_TIME);
+const warn = (message: string) => toast(message, "error");
 
 const HINTS = {
   pick: t("Click a cell on the map to set the endpoint. Esc to cancel."),
@@ -106,7 +105,10 @@ export class JourneyPathEditor {
     const points = mode.kind === "draw" ? mode.points : seg.points;
 
     const dots = points
-      .map(([x, y]) => /* html */ `<circle cx="${x}" cy="${y}" fill="#fff" stroke="${color}"/>`)
+      .map(
+        ([x, y]) =>
+          /* html */ `<circle cx="${x}" cy="${y}" fill="#fff" stroke="${color}" style="r: calc(3 * var(--px)); stroke-width: var(--px)"/>`
+      )
       .join("");
     const preview =
       mode.kind === "draw" && points.length > 1
@@ -162,8 +164,8 @@ export class JourneyPathEditor {
     document.removeEventListener("keydown", this.onKeyDown);
     if (next) document.addEventListener("keydown", this.onKeyDown);
 
-    if (next) tip(HINTS[next.kind], true);
-    else clearMainTip();
+    if (next) StatusLine.pin("journeyPath", HINTS[next.kind]);
+    else StatusLine.unpin("journeyPath");
 
     this.drawOverlays();
   }
@@ -402,7 +404,7 @@ export function recomputeSegment(seg: JourneySegment): void {
         problem: domainMismatchMessage(seg, domain) ?? result.warning
       })
     });
-  } else tip(result.warning, true, "warn", 8000);
+  } else toast(result.warning, "warn");
 }
 
 const CELL_KINDS: Record<CellKind, (cell: number) => string> = {

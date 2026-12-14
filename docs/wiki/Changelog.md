@@ -12,6 +12,43 @@ Check out [Dev board](https://github.com/users/Azgaar/projects/3/views/1?sumFiel
 
 Current version of the Fantasy Map Generator is the latest `master` branch. You can download it here: https://github.com/Azgaar/Fantasy-Map-Generator/archive/refs/heads/master.zip. Also see [the wiki](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Q&A#can-i-use-the-generator-offline).
 
+**[1.162.0](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.162.0) - 2026-12-12**:
+
+- Tooltips redesign
+- State Editor
+- Chronicle: events can be set ongoing or ended by hand
+- Color picker: multi-color hatchings
+- Zones Editor: mark a zone as impassable so routes go around it
+- Grid: tile numbers for hex and square grids
+- Startup message improvement and UI tour rework
+
+**[1.161.0](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.161.0) - 2026-12-03**:
+
+- Heightmap Editor: Move tool
+- Transform Tool: ability to change map size
+- River generator: depression fill performance improvement
+- Generator: faster routes, icebergs and culture placement on big maps
+- Burgs: towns keep their distance from each other, not only from capitals
+- Precipitation: no wet stripe along the map edge
+- Routes: roads prefer lowlands to low hills; fewer split routes
+- Religions: every cult and organized religion spreads beyond its center
+- Cultures: rare cultures stay rare when many are generated; kept cultures keep their origins on regeneration
+- Rebels: rise anywhere along the border, not at its north-western end
+- Generator: much faster lake placement on big maps
+- Coastline: correct distance to the coast for all land cells
+- Precipitation: the wettest cells no longer turn dry at high precipitation
+- Routes: named after burgs along the way, not only at the ends
+- Population: regeneration sizes burgs the same way as a new map
+- Generator: faster rivers, lakes and provinces on big maps; faster adding and moving of burgs
+- Burgs: an icebound island gets a port if it would have none
+- Markers: the same seed gives the same markers within a session
+- States: recalculation keeps the provinces of locked states; regenerated capitals stay apart
+- Provinces: ratio 0 makes no provinces
+- Religions: organized religions grow from the folk religion of kin cultures
+- Cultures: an added culture does not repeat one already on the map
+- Cultures: culture names generation fix
+- Burgs: towns settle along rivers and coasts
+
 **[1.160.0](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.160.0) - 2026-11-30**:
 
 - Names: built of meaning, such as Blackwater or Raven's Rest

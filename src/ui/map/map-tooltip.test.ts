@@ -2,17 +2,20 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MapEntities } from "@/model/map-entities";
 
-vi.mock("@/renderers/layers", () => ({ Layers: { isOn: vi.fn(() => false) } }));
-vi.mock("@/ui/tooltips", () => ({ tip: vi.fn(), showMainTip: vi.fn(), loadingTip: { start: vi.fn(), end: vi.fn() } }));
+vi.mock("@/renderers/layers", async () => ({
+  Layers: { ...(await import("@/renderers/layers.testing")).layerLookup, isOn: vi.fn(() => false) }
+}));
+vi.mock("@/ui/status-line", () => ({ StatusLine: { readout: vi.fn() }, loadingTip: { start: vi.fn(), end: vi.fn() } }));
 vi.mock("@/ui/map/highlight", () => ({ highlightEmblemElement: vi.fn() }));
+vi.mock("@/ui/hover-tooltip", () => ({ getDataTip: () => "" }));
 
 import { Layers } from "@/renderers/layers";
-import { tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
 import { showMapTooltip, showNotes } from "./map-tooltip";
 
 beforeEach(() => {
   document.body.innerHTML = `
-    <svg id="map"><g id="viewbox"><g id="markers"><g id="marker0"><g><g><path/></g></g></g></g><g id="cultures"><polygon id="cell1"/></g><g id="journeys"><g><g><path id="segment0_1"/></g></g></g><g id="labels"><g><g><text id="label1" data-label-type="state" data-id="1">Ovis</text></g></g></g></g></svg>
+    <svg id="map"><g id="viewbox"><g id="markers" data-layer="markers"><g id="marker0"><g><g><path/></g></g></g></g><g id="cultures"><polygon id="cell1"/></g><g id="journeys" data-layer="journeys"><g><g><path id="segment0_1"/></g></g></g><g id="labels" data-layer="labels"><g><g><text id="label1" data-label-type="state" data-id="1">Ovis</text></g></g></g></g></svg>
     <div id="notes"><div id="notesHeader"></div><div id="notesBody"></div></div>
   `;
   globalThis.pack = {
@@ -53,7 +56,7 @@ it("shows culture tooltip without ancestry when empty", () => {
   cell.dispatchEvent(event);
 
   showMapTooltip([0, 0], { ...event, target: cell }, 1, 1);
-  expect(tip).toHaveBeenCalledWith("Culture: Quenian");
+  expect(StatusLine.readout).toHaveBeenCalledWith("Culture: Quenian");
 });
 
 it("escapes journey and segment names", () => {
@@ -65,7 +68,7 @@ it("escapes journey and segment names", () => {
   segment.dispatchEvent(event);
 
   showMapTooltip([0, 0], { ...event, target: segment }, 1, 1);
-  expect(tip).toHaveBeenCalledWith("&lt;b&gt;Quest&lt;/b&gt;: &lt;img src=x&gt;. Click to edit");
+  expect(StatusLine.readout).toHaveBeenCalledWith("&lt;b&gt;Quest&lt;/b&gt;: &lt;img src=x&gt;. Click to edit");
 });
 
 it.each([
@@ -78,5 +81,5 @@ it.each([
   label.dispatchEvent(event);
 
   showMapTooltip([0, 0], { ...event, target: label }, 1, 1);
-  expect(tip).toHaveBeenCalledWith(expected);
+  expect(StatusLine.readout).toHaveBeenCalledWith(expected);
 });

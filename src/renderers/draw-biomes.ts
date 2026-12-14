@@ -1,14 +1,14 @@
+import type { Layer } from "@/renderers/layer";
 import { Seasons } from "@/renderers/seasons";
 import { log } from "@/utils/logger";
-import { ensureEl } from "@/utils/node-utils";
 import { getIsolines } from "@/utils/path-utils";
 import { buildFillPaths } from "./isoline-fills";
 
-export function drawBiomes(): void {
+export function drawBiomes(layer: Layer): void {
   log.time("drawBiomes");
 
   const isolines = getIsolines(pack, cellId => pack.cells.biome[cellId], { fill: true, waterGap: true });
-  ensureEl("biomes").innerHTML = buildFillPaths(
+  layer.getEl().innerHTML = buildFillPaths(
     "biome",
     isolines,
     index => Seasons.getBiomeColor(index) ?? pack.biomes[index].color

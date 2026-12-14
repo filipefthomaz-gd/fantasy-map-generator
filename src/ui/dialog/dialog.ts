@@ -5,6 +5,7 @@ import { ensureEl, findEl } from "@/utils/node-utils";
 import { minmax } from "@/utils/number-utils";
 import { type DialogPosition, placeBox } from "./position";
 import { dialogState } from "./state";
+import "./table"; // the rows of dialog content
 
 type DialogButton = { label: string; onClick: (event: MouseEvent) => void; tip?: string; className?: string };
 type MessageButton = Omit<DialogButton, "onClick"> & { onClick?: (event: MouseEvent) => unknown }; // false keeps the window open
@@ -38,6 +39,7 @@ type DialogOptions = {
   beforeClose?: () => boolean | undefined;
   onClose?: () => void;
   onResize?: () => void;
+  onRefresh?: () => void; // brings the content up to date after the map data changed
 };
 
 type MessageOptions = Omit<DialogOptions, "buttons" | "persistent" | "rememberPosition"> & {
@@ -159,6 +161,11 @@ class DialogManager {
       if (!minimized && element.classList.contains("dialog-minimized")) continue;
       this.close(id);
     }
+  }
+
+  /** Run the refresh of every open dialog, or of the one asked */
+  refresh(id?: string): void {
+    for (const dialogId of id ? [id] : [...this.#dialogs.keys()]) this.#get(dialogId)?.options.onRefresh?.();
   }
 
   isOpen(id: string): boolean {

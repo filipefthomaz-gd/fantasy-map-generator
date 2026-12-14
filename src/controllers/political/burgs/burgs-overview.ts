@@ -34,8 +34,9 @@ import {
   prosperityTip,
   renderProsperityPercent
 } from "@/ui/economy-view";
+import { Tooltip } from "@/ui/hover-tooltip";
 import { zoomTo } from "@/ui/map/zoom";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { getLatitude, getLongitude } from "@/utils/common-utils";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl, findEl } from "@/utils/node-utils";
@@ -238,7 +239,8 @@ function open(filters: Filters = {}): void {
     title: t("Burgs Overview"),
     onClose: closeBurgsOverview,
     width: "fit-content",
-    position
+    position,
+    onRefresh: refreshBurgsEditor
   });
 }
 
@@ -264,7 +266,7 @@ function renderDialog(): void {
           ${t("Burgs")}:&nbsp;<span id="burgsFooterBurgs">${t("{{shown}} of {{total}}", { shown: 0, total: 0 })}</span>
         </div>
         <div data-tip="${t("Average population")}" style="margin-left: 12px" data-col="population">
-          ${t("Avg population")}:&nbsp;<span id="burgsFooterPopulation">0</span>
+          ${t("Avg population")}:&nbsp;<span id="burgsFooterPopulation" style="line-height: 1.4em">0</span>
         </div>
         <div data-tip="${EconomyTerms.prosperity()}" style="margin-left: 12px" data-col="prosperity">
           ${t("Avg prosperity")}:&nbsp;<span id="burgsFooterProsperity">0</span>
@@ -309,7 +311,9 @@ function renderDialog(): void {
   applyLineHighlighting(dialogId, ({ target, cellId }) => {
     const burgId = pack.cells.burg[cellId];
     if (burgId) return burgId;
-    const burg = target.closest<SVGElement>("#labels [data-label-type='burg'][data-id], #burgIcons [data-id]");
+    const burg = target.closest<SVGElement>(
+      "[data-layer=labels] [data-label-type='burg'][data-id], [data-layer=burgIcons] [data-id]"
+    );
     return burg ? Number(burg.dataset.id) : undefined;
   });
 
@@ -563,12 +567,12 @@ function burgChangeTags(this: HTMLInputElement): void {
 
 function burgHighlightOn(event: Event): void {
   const burg = +(event.target as HTMLElement).dataset.id!;
-  const label = select("#labels").select(`[data-label-type='burg'][data-id='${burg}']`);
+  const label = select(Layers.get("labels").find()).select(`[data-label-type='burg'][data-id='${burg}']`);
   if (label.size()) label.classed("drag", true);
 }
 
 function burgHighlightOff(): void {
-  select("#labels").selectAll("text[data-label-type='burg'].drag").classed("drag", false);
+  select(Layers.get("labels").find()).selectAll("text[data-label-type='burg'].drag").classed("drag", false);
 }
 
 function zoomIntoBurg(this: HTMLElement): void {
@@ -601,11 +605,11 @@ function openBurgEditor(this: HTMLElement): void {
 function triggerBurgRemove(this: HTMLElement): void {
   const burgId = +(this.closest(".states") as HTMLElement).dataset.id!;
   if (pack.burgs[burgId].capital) {
-    tip(sentences(t("You cannot remove the capital"), t("You must change the state capital first")), false, "error");
+    toast(sentences(t("You cannot remove the capital"), t("You must change the state capital first")), "error");
     return;
   }
   if (pack.markets?.some(m => m.centerBurgId === burgId)) {
-    tip(t("You cannot remove a market center burg. Please remove the market first"), false, "error");
+    toast(t("You cannot remove a market center burg. Please remove the market first"), "error");
     return;
   }
 
@@ -690,7 +694,7 @@ function showBurgsChart(): void {
     });
   const data: BubbleDatum[] = [...states, ...burgs];
   if (data.length < 2) {
-    tip(t("No burgs to show"), false, "error");
+    toast(t("No burgs to show"), "error");
     return;
   }
 
@@ -711,7 +715,7 @@ function showBurgsChart(): void {
       <option value="cultures">${t("Group by culture")}</option>
       <option value="parent">${t("Group by province and state")}</option>
       <option value="provinces">${t("Group by province")}</option>
-    </select><div id='burgsInfo' class='chartInfo'>&#8205;</div>`;
+    </select><div id='burgsInfo' style='text-align: center; font-family: var(--sans-serif); font-style: italic; font-size: 12px'>&#8205;</div>`;
   const svg = select(chart)
     .insert("svg", "#burgsInfo")
     .attr("id", "burgsTree")
@@ -747,7 +751,7 @@ function showBurgsChart(): void {
 
     ensureEl("burgsInfo").innerHTML = /* html */ `${name}. ${parent}. ${`${t("Population")}: ${population}`}`;
     burgHighlightOn(ev);
-    tip(t("Click to zoom"));
+    Tooltip.show(t("Click to zoom"), ev.target as Element);
   }
 
   function hideInfo(ev: MouseEvent): void {
@@ -757,7 +761,7 @@ function showBurgsChart(): void {
     select(ev.target as SVGCircleElement)
       .transition()
       .attr("stroke", null);
-    tip("");
+    Tooltip.hide(ev.target as Element);
   }
 
   function updateChart(this: HTMLSelectElement): void {

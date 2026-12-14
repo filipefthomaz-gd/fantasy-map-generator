@@ -1,8 +1,8 @@
+import type { Layer } from "@/renderers/layer";
 import { log } from "@/utils/logger";
-import { ensureEl } from "@/utils/node-utils";
 
 /** Climate overlay: ITCZ and wind-zone boundaries, prevailing wind arrows and Ekman-deflected ocean currents */
-export function drawClimate(): void {
+export function drawClimate(layer: Layer): void {
   const { latN, latT, latS } = options.map.geography.coordinates;
   const { winds } = options.map.climate;
   const { width: graphWidth, height: graphHeight } = options.map.graph;
@@ -98,7 +98,7 @@ export function drawClimate(): void {
       );
     });
 
-  ensureEl("climate").innerHTML = parts.join("");
+  layer.getEl().innerHTML = parts.join("");
 
   log.timeEnd("drawClimate");
 }

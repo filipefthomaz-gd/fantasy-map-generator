@@ -81,6 +81,7 @@ import { fitLegendBox } from "@/renderers/draw-legend";
 import { EmblemRenderer } from "@/renderers/emblems/renderer";
 import { getLabelsData } from "@/renderers/labels/label-data";
 import { Layers } from "@/renderers/layers";
+import { StyleWriter } from "@/renderers/style-writer";
 import { TradeAnimation } from "@/renderers/trade-animation";
 import { ViewportLayers } from "@/renderers/viewport/viewport-renderer";
 import { Services } from "@/services";
@@ -93,7 +94,8 @@ import { cleanupData, VERSION } from "@/services/versioning";
 import { Dialog } from "@/ui/dialog/dialog";
 
 import { invokeActiveZooming, resetZoom, setMapZoom, setTranslateExtent, setZoomExtent, zoomTo } from "@/ui/map/zoom";
-import { clearMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import * as arrayUtils from "@/utils/array-utils";
 import * as colorUtils from "@/utils/color-utils";
 import * as commonUtils from "@/utils/common-utils";
@@ -218,6 +220,7 @@ const FMG = {
   Zones,
 
   Layers,
+  StyleWriter,
   ViewportLayers,
   TradeAnimation,
   EmblemRenderer,
@@ -227,8 +230,8 @@ const FMG = {
   Controllers,
   Services,
 
-  tip,
-  clearMainTip,
+  toast,
+  StatusLine,
   Dialog,
   zoomTo,
   resetZoom,

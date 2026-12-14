@@ -11,7 +11,9 @@ import "@/data/precreated-heightmaps";
 import "@/model/options/options-model";
 import { bindApp } from "@/ui/app-commands";
 import "./chrome/app-info";
-import "@/ui/tooltips";
+import "@/ui/status-line";
+import "@/ui/hover-tooltip";
+import "@/ui/toasts";
 import "@/ui/map/map-tooltip";
 import "@/ui/map/zoom";
 import "@/ui/map/viewbox-events";
@@ -26,6 +28,7 @@ import "./seed";
 import { generate, regenerateMap, regeneratePrompt } from "./lifecycle";
 import "@/ui/dialog/dialog"; // tracks Shift for confirmations from boot
 import "@/ui/dialog/sorting";
+import "@/ui/elements/checkbox";
 import "@/ui/elements/fill-box";
 import "@/ui/elements/slider-input";
 import "@/controllers";

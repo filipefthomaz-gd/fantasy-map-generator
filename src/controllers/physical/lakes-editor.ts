@@ -8,7 +8,7 @@ import { getArea, getAreaUnit, getHeight } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import { Dialog } from "@/ui/dialog/dialog";
 import { nameEditButton, noteButton } from "@/ui/dialog/dialog-helpers";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl } from "@/utils/node-utils";
 import { si } from "@/utils/number-utils";
@@ -37,6 +37,12 @@ function renderDialog(): void {
   Dialog.destroy("lakeEditor");
 
   const html = /* html */ `<div id="lakeEditor" class="dialog">
+    <style>
+      #lakeBody > div { padding: 0.1em; }
+      #lakeBody div.label { display: inline-block; width: 7em; line-height: 1.65em; }
+      #lakeBody input { display: inline-block; width: 7em; }
+      #lakeBody select { min-width: 7em; }
+    </style>
     <div id="lakeBody" style="padding-bottom: 0.3em">
       <div>
         <div class="label">${t("Name")}:</div>
@@ -44,7 +50,7 @@ function renderDialog(): void {
         ${nameEditButton("lakeNameEdit")}
       </div>
       <div data-tip="${t("Lake subtype. Generators read it: burgs cannot port on dry, frozen or lava lakes")}">
-        <div class="label" style="width: 7em">${t("Subtype")}:</div>
+        <div class="label">${t("Subtype")}:</div>
         <select id="lakeSubtype" data-tip="${t("Select lake subtype")}">
           ${LAKE_SUBTYPES.map(subtype => `<option value="${subtype}">${FEATURE_SUBTYPE_LABELS[subtype] ?? subtype}</option>`).join("")}
         </select>
@@ -204,7 +210,7 @@ function toggleNewGroupInput(): void {
 
 function createNewGroup(this: HTMLInputElement): void {
   if (!this.value) {
-    tip(t("Invalid group name"));
+    toast(t("Invalid group name"), "error");
     return;
   }
   const group = this.value
@@ -213,12 +219,12 @@ function createNewGroup(this: HTMLInputElement): void {
     .replace(/[^\w\s]/gi, "");
 
   if (Object.hasOwn(styles.lakes.groups, group)) {
-    tip(t("Element with this name already exists. Provide a unique name"), false, "error");
+    toast(t("Element with this name already exists. Provide a unique name"), "error");
     return;
   }
 
   if (Number.isFinite(+group.charAt(0))) {
-    tip(t("Group name should start with a letter"), false, "error");
+    toast(t("Group name should start with a letter"), "error");
     return;
   }
 
@@ -247,7 +253,7 @@ function createNewGroup(this: HTMLInputElement): void {
 function removeLakeGroup(): void {
   const group = getLake().group;
   if (isStockGroup(group)) {
-    tip(t("This is one of the default groups, it cannot be removed"), false, "error");
+    toast(t("This is one of the default groups, it cannot be removed"), "error");
     return;
   }
 

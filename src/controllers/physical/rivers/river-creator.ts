@@ -4,9 +4,10 @@ import { Pack } from "@/model/graph/pack-generator";
 import { Rivers } from "@/model/physical/river-generator";
 import { Layers } from "@/renderers/layers";
 import { Dialog } from "@/ui/dialog/dialog";
-
+import { addControlCells } from "@/ui/map/control-points";
 import { applyDefaultViewboxEvents } from "@/ui/map/viewbox-events";
-import { clearMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { t } from "@/utils/i18n";
 import { ensureEl, getPointer } from "@/utils/node-utils";
 import { errorText } from "@/utils/string-utils";
@@ -23,8 +24,8 @@ function open(): void {
   isCellsLayerForced = !Layers.isOn("cells");
   Layers.show("cells");
 
-  tip(t("Click to add river point, click again to remove"), true);
-  select("#debug").append("g").attr("id", "controlCells");
+  StatusLine.pin("riverCreator", t("Click to add river point, click again to remove"));
+  addControlCells();
   select<SVGElement, unknown>("#viewbox").style("cursor", "crosshair").on("click", onCellClick);
 
   creatorCells = [];
@@ -95,7 +96,7 @@ function removeCell(cell: number): void {
 }
 
 function drawCells(cells: number[]): void {
-  select("#debug")
+  select(Layers.get("debug").find())
     .select("#controlCells")
     .selectAll(`polygon`)
     .data(cells)
@@ -106,14 +107,14 @@ function drawCells(cells: number[]): void {
 
 function addRiver(): void {
   if (creatorCells.length < 2) {
-    tip(t("Add at least 2 cells"), false, "error");
+    toast(t("Add at least 2 cells"), "error");
     return;
   }
   let riverId: number;
   try {
     riverId = Rivers.create(creatorCells);
   } catch (error) {
-    tip(errorText(error), false, "error");
+    toast(errorText(error), "error");
     return;
   }
   Layers.draw("rivers");
@@ -121,9 +122,9 @@ function addRiver(): void {
 }
 
 function closeRiverCreator(): void {
-  select("#debug").select("#controlCells").remove();
+  select(Layers.get("debug").find()).select("#controlCells").remove();
   applyDefaultViewboxEvents();
-  clearMainTip();
+  StatusLine.unpin("riverCreator");
 
   if (isCellsLayerForced) Layers.hide("cells");
   isCellsLayerForced = false;

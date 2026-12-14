@@ -16,8 +16,11 @@ import { getSceneLabel, redrawLabel } from "@/renderers/labels/labels-renderer";
 import { Layers } from "@/renderers/layers";
 import { Dialog } from "@/ui/dialog/dialog";
 import { nameEditButton, noteButton } from "@/ui/dialog/dialog-helpers";
+import { Tooltip } from "@/ui/hover-tooltip";
+import { addControlPoints } from "@/ui/map/control-points";
 import { applyDefaultViewboxEvents } from "@/ui/map/viewbox-events";
-import { showMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl, getPointer } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
@@ -31,7 +34,9 @@ function open(type: LabelType, id: number): void {
   Dialog.closeAll(".stable");
   Layers.show("labels");
 
-  const textEl = document.querySelector<SVGTextElement>(`#labels text[data-label-type='${type}'][data-id='${id}']`);
+  const textEl = Layers.get("labels")
+    .find()
+    ?.querySelector<SVGTextElement>(`text[data-label-type='${type}'][data-id='${id}']`);
   if (!textEl) return;
 
   const cachedLabel = getSceneLabel(type, id);
@@ -239,25 +244,21 @@ function showTopButtons(): void {
 }
 
 function showEditorTips(event: MouseEvent | TouchEvent): void {
-  showMainTip();
   const target = event.target as SVGElement;
-  const parent = target.parentNode as Element | null;
-  if (target.closest(`#${label.id}`)) {
-    tip(t("Drag to move the label"));
-  } else if (parent?.id === "controlPoints") {
-    if (target.tagName === "circle") tip(t("Drag to move, click to delete the control point"));
-    if (target.tagName === "path") tip(t("Click to add a control point"));
-  }
+  const isControl = (target.parentNode as Element | null)?.id === "controlPoints";
+  if (target.closest(`#${label.id}`)) StatusLine.readout(t("Drag to move the label"));
+  else if (isControl && target.tagName === "circle")
+    StatusLine.readout(t("Drag to move, click to delete the control point"));
+  else if (isControl && target.tagName === "path") StatusLine.readout(t("Click to add a control point"));
+  else StatusLine.readout("");
 }
 
 function drawControlPointsAndLine(): void {
-  select("#debug").select("#controlPoints").remove();
+  select(Layers.get("debug").find()).select("#controlPoints").remove();
   if (!hasLabelPath()) return;
 
   const transform = label.dx || label.dy ? `translate(${label.dx || 0}, ${label.dy || 0})` : null;
-  select<SVGGElement, unknown>("#debug")
-    .append("g")
-    .attr("id", "controlPoints")
+  addControlPoints()
     .attr("transform", transform)
     .append("path")
     .attr("d", getLabelPath(label))
@@ -266,7 +267,7 @@ function drawControlPointsAndLine(): void {
 }
 
 function drawControlPoint(point: Point): void {
-  select<SVGGElement, unknown>("#debug")
+  select(Layers.get("debug").find())
     .select("#controlPoints")
     .append("circle")
     .attr("cx", point[0])
@@ -283,7 +284,8 @@ function dragControlPoint(this: SVGCircleElement, event: D3DragEvent<SVGCircleEl
 
 function redrawLabelPath(): void {
   const points: Point[] = [];
-  select("#debug > #controlPoints")
+  select(Layers.get("debug").find())
+    .select(":scope > #controlPoints")
     .selectAll<SVGCircleElement, unknown>("circle")
     .each(function () {
       const x = rn(+this.getAttribute("cx")!, 2);
@@ -292,7 +294,7 @@ function redrawLabelPath(): void {
     });
   const lineGen = line<[number, number]>().curve(curveNatural);
   const d = round(lineGen(points) || "");
-  select("#debug").select("#controlPoints > path").attr("d", d);
+  select(Layers.get("debug").find()).select("#controlPoints > path").attr("d", d);
   label.pathPoints = points;
   applyLabelChanges();
   if (!points.length) drawControlPointsAndLine(); // last control point removed, the label became a plain text
@@ -307,7 +309,8 @@ function addInterimControlPoint(this: SVGPathElement, event: MouseEvent): void {
   const point = getPointer(event, this);
 
   const dists: number[] = [];
-  select("#debug #controlPoints")
+  select(Layers.get("debug").find())
+    .select("#controlPoints")
     .selectAll<SVGCircleElement, unknown>("circle")
     .each(function () {
       const x = +this.getAttribute("cx")!;
@@ -324,7 +327,7 @@ function addInterimControlPoint(this: SVGPathElement, event: MouseEvent): void {
   }
 
   const before = `:nth-child(${index + 2})`;
-  select<SVGGElement, unknown>("#debug")
+  select(Layers.get("debug").find())
     .select("#controlPoints")
     .insert("circle", before)
     .attr("cx", point[0])
@@ -344,7 +347,7 @@ function dragLabel(this: SVGElement, event: D3DragEvent<SVGGElement, unknown, un
     label.dy = rn(dy0 + dragEvent.y, 2);
     const transform = `translate(${label.dx}, ${label.dy})`;
     this.setAttribute("transform", transform);
-    select("#debug #controlPoints").attr("transform", transform);
+    select(Layers.get("debug").find()).select("#controlPoints").attr("transform", transform);
   });
 
   event.on("end", () => applyLabelChanges());
@@ -402,10 +405,9 @@ function changeText(): void {
   const input = ensureEl<HTMLInputElement>("labelText").value;
   label.text = input;
   applyLabelChanges();
-  if (label.type === "state")
-    tip(t("Use States Editor to change the actual state name, not just a label"), false, "warn");
+  if (label.type === "state") toast(t("Open Edit State to change the actual state name, not just a label"), "warn");
   if (label.type === "province")
-    tip(t("Use Provinces Editor to change the actual province name, not just a label"), false, "warn");
+    toast(t("Use Provinces Editor to change the actual province name, not just a label"), "warn");
 }
 
 // a new text for a label, in a name base
@@ -477,7 +479,7 @@ function changeStartOffset(this: HTMLInputElement): void {
 
   label.startOffset = +value;
   applyLabelChanges();
-  tip(t("Label offset: {{value}}%", { value }));
+  Tooltip.show(t("Label offset: {{value}}%", { value }), this);
 }
 
 function changeStartOffsetFromValue(this: HTMLInputElement): void {
@@ -488,19 +490,19 @@ function changeStartOffsetFromValue(this: HTMLInputElement): void {
 
   label.startOffset = value;
   applyLabelChanges();
-  tip(t("Label offset: {{value}}%", { value }));
+  Tooltip.show(t("Label offset: {{value}}%", { value }), this);
 }
 
 function changeRelativeSize(this: HTMLInputElement): void {
   label.fontSize = +this.value;
   applyLabelChanges();
-  tip(t("Label relative size: {{value}}%", { value: this.value }));
+  Tooltip.show(t("Label relative size: {{value}}%", { value: this.value }), this);
 }
 
 function changeLetterSpacingSize(this: HTMLInputElement): void {
   label.letterSpacing = +this.value;
   applyLabelChanges();
-  tip(t("Label letter-spacing size: {{value}}px", { value: this.value }));
+  Tooltip.show(t("Label letter-spacing size: {{value}}px", { value: this.value }), this);
 }
 
 // An empty path means the label is explicitly rendered as a plain text, so it won't fall back to the default geometry
@@ -565,7 +567,7 @@ function resetSelectedLabel(): void {
 }
 
 function closeLabelEditor(): void {
-  select("#debug").select("#controlPoints").remove();
+  select(Layers.get("debug").find()).select("#controlPoints").remove();
   select(`#${label.id}`).on(".drag", null).classed("draggable", false);
   applyDefaultViewboxEvents();
   label = null!;

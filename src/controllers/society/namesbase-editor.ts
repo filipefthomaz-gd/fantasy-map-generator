@@ -15,7 +15,7 @@ import { speak } from "@/services/speech";
 import { UndoRedo } from "@/services/undo-redo";
 import type { Corpus, NameBase, Pattern, PatternLayout } from "@/types/names";
 import { Dialog } from "@/ui/dialog/dialog";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { wiki } from "@/utils/common-utils";
 import { downloadFile } from "@/utils/file-utils";
 import { sentences, t } from "@/utils/i18n";
@@ -85,7 +85,7 @@ async function open(i: number): Promise<void> {
   await NameBases.load([entry.id]);
   const base = NameBases.find(entry.id);
   if (!base) {
-    tip(t("Namesbase {{base}} is not defined", { base: entry.name }), false, "error");
+    toast(t("Namesbase {{base}} is not defined", { base: entry.name }), "error");
     return;
   }
 
@@ -520,7 +520,7 @@ function changeNames(input: Field): void {
       .map(name => name.trim())
       .filter(Boolean);
     if (key === "places" && names.length < MIN_PLACES)
-      tip(t("The names data provided is too short or incorrect"), false, "error");
+      toast(t("The names data provided is too short or incorrect"), "error");
     else setList(base, key, names.length ? { ...list, names } : undefined);
   } else if (list && field === "mode") {
     setList(base, key, { ...list, mode: input.value as Corpus["mode"] });
@@ -528,7 +528,7 @@ function changeNames(input: Field): void {
     const defaults = getDefaultLength(base, key);
     const length = getLength(card, defaults);
     const isDefault = length?.every((end, i) => end === defaults[i]);
-    if (length && length[0] > length[1]) tip(t("Minimal length cannot be greater than maximal"), false, "error");
+    if (length && length[0] > length[1]) toast(t("Minimal length cannot be greater than maximal"), "error");
     else {
       const { length: _, ...rest } = list;
       setList(base, key, length && !isDefault ? { ...rest, length } : rest);
@@ -666,7 +666,7 @@ function changePatterns(input: Field): void {
 
   if (field === "min" || field === "max") {
     const length = getLength(ensureEl("namesbasePane"), base.length) ?? base.length;
-    if (length[0] > length[1]) tip(t("Minimal length cannot be greater than maximal"), false, "error");
+    if (length[0] > length[1]) toast(t("Minimal length cannot be greater than maximal"), "error");
     else base.length = length;
     for (const [i, end] of ["min", "max"].entries()) setField(end, String(base.length[i]));
   } else if (field === "settled") {
@@ -725,7 +725,7 @@ function changeRules(input: Field): void {
     const rules = NameNotation.parseRules(input.value);
     const broken = rules.filter(({ match }) => !compileRegex(match, "gu")).map(({ match }) => match);
     if (broken.length)
-      tip(t("Rules that are no valid regex are skipped: {{rules}}", { rules: broken.join(", ") }), false, "error");
+      toast(t("Rules that are no valid regex are skipped: {{rules}}", { rules: broken.join(", ") }), "error");
     base.rules = rules;
     setField("doubled", SoundRules.getDoubles(base));
   } else if (field === "grammar") {
@@ -799,7 +799,7 @@ function triggerReset(): void {
       Options.save();
       if (baseId !== id) return;
       if (NameBases.isChanged(getBase())) {
-        tip(t("Cannot load a namesbase"), false, "error");
+        toast(t("Cannot load a namesbase"), "error");
         return;
       }
       isUnlocked = false;

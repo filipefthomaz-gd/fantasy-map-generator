@@ -130,7 +130,8 @@ function open(): void {
     title: t("Geographical Features Overview"),
     width: "fit-content",
     position,
-    onClose: closeFeaturesOverview
+    onClose: closeFeaturesOverview,
+    onRefresh: refreshOverview
   });
 }
 
@@ -366,7 +367,7 @@ function featureHighlightOn(row: HTMLElement): void {
 }
 
 function featureHighlightOff(): void {
-  select("#debug")
+  select(Layers.get("debug").find())
     .selectAll<SVGPathElement, unknown>(".highlight")
     .transition()
     .duration(1000)
@@ -431,7 +432,9 @@ function editNote(element: HTMLElement): void {
 }
 
 function openLakeEditor(element: HTMLElement): void {
-  const use = findEl("lakes")?.querySelector<SVGElement>(`use[data-f="${getRowId(element)}"]`);
+  const use = Layers.get("lakes")
+    .find()
+    ?.querySelector<SVGElement>(`use[data-f="${getRowId(element)}"]`);
   if (use) void Controllers.LakesEditor.open(use);
 }
 

@@ -1,7 +1,7 @@
 import { color, easeSinIn, interpolateBlues, type Selection, select, transition } from "d3";
 import { Precipitation } from "@/model/physical/precipitation-generator";
+import type { Layer } from "@/renderers/layer";
 import { log } from "@/utils/logger";
-import { ensureEl } from "@/utils/node-utils";
 import { si } from "@/utils/number-utils";
 
 const LEVELS = 8;
@@ -15,10 +15,12 @@ type PrecipitationMode = "cells" | "symbols" | "province";
 
 let precipitationMode: PrecipitationMode = "cells";
 
-const prec = () => select(ensureEl<SVGGElement>("prec"));
+let precLayer: Layer;
+const prec = () => select(precLayer.getEl());
 
-export function drawPrecipitation(): void {
+export function drawPrecipitation(layer: Layer): void {
   log.time("drawPrecipitation");
+  precLayer = layer;
 
   prec().selectAll("*").remove();
 
@@ -246,7 +248,7 @@ function drawLegend(): void {
   modes.forEach(({ mode, label }, idx) => {
     drawToggleButton(g, x0 + LEGEND_PADDING + idx * btnW, toggleY, btnW, label, precipitationMode === mode, () => {
       precipitationMode = mode;
-      drawPrecipitation();
+      drawPrecipitation(precLayer);
     });
   });
 

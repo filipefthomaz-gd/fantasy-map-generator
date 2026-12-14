@@ -1,4 +1,3 @@
-import { Controllers } from "@/controllers";
 import { Goods } from "@/model/economy/goods-generator";
 import { Markets } from "@/model/economy/markets-generator";
 import { Routes } from "@/model/economy/routes-generator";
@@ -21,12 +20,14 @@ import { Hatches } from "@/renderers/hatches";
 import { HeightmapColorSchemes } from "@/renderers/heightmap/heightmap-color-schemes";
 import { Layers } from "@/renderers/layers";
 import { applyPerformanceSettings } from "@/renderers/performance";
+import { StyleWriter } from "@/renderers/style-writer";
 import { TradeAnimation } from "@/renderers/trade-animation";
 import { undraw } from "@/renderers/undraw";
 import { Services } from "@/services";
 import { declareFont, fonts } from "@/services/fonts";
 import { BrowserSaves } from "@/services/io/browser-saves";
 import { MapRepair } from "@/services/io/map-repair";
+import { StylePresetsService } from "@/services/style-presets";
 import { focusOn, generateMapOnLoad } from "@/services/url-params";
 import { clearCache, compareVersions, isValidVersion, parseMapVersion, VERSION } from "@/services/versioning";
 import { App } from "@/ui/app-commands";
@@ -34,7 +35,8 @@ import { Dialog } from "@/ui/dialog/dialog";
 import { fitMapToScreen } from "@/ui/map/canvas";
 import { applyDefaultViewboxEvents } from "@/ui/map/viewbox-events";
 import { invokeActiveZooming, resetZoom } from "@/ui/map/zoom";
-import { clearMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { link, parseError } from "@/utils/common-utils";
 import { sentences, t } from "@/utils/i18n";
 import { log } from "@/utils/logger";
@@ -46,7 +48,7 @@ import { safeParseJSON } from "@/utils/string-utils";
 async function quickLoad(): Promise<void> {
   const latest = await BrowserSaves.latest();
   if (latest) return loadFromBrowser(latest.id);
-  tip(t("No map stored. Save map to browser storage first"), true, "error", 2000);
+  toast(t("No map stored. Save map to browser storage first"), "error");
   log.error("No map stored");
 }
 
@@ -78,7 +80,7 @@ async function createSharableDropboxLink(): Promise<void> {
     sharableLinkContainer.style.display = "block";
   } catch (error) {
     log.error(error);
-    return tip(t("Dropbox API error. Can not create link."), true, "error", 2000);
+    return toast(t("Dropbox API error. Can not create link."), "error");
   }
 }
 
@@ -103,7 +105,7 @@ function loadMapPrompt(blob: Blob): void {
       uploadMap(blob);
     } catch (error) {
       log.error(error);
-      tip(t("Cannot load last saved map"), true, "error", 2000);
+      toast(t("Cannot load last saved map"), "error");
     }
   }
 }
@@ -166,7 +168,7 @@ let uploadTimeStart = 0;
 async function uploadMap(file: Blob, callback?: () => void): Promise<void> {
   if (options.app.mode) {
     callback?.();
-    tip(t("Map cannot be loaded in EDIT mode, please complete the edit and retry"), false, "error");
+    toast(t("Map cannot be loaded in EDIT mode, please complete the edit and retry"), "error");
     return;
   }
   uploadTimeStart = performance.now();
@@ -314,7 +316,6 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
     Options.applyLoaded(settings);
     if (new URL(window.location.href).searchParams.get("view") === "1") options.map.viewOnly = true;
     App.syncOptionInputs();
-    await Controllers.StylePresetsEditor.init(); // the preset row follows the loaded map
 
     log.group(options.map.seed ? `Loaded Map ${options.map.seed}` : "Loaded Map");
     isLogGroupOpen = true;
@@ -436,7 +437,7 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
 
     const styleRecord = data[48] ? safeParseJSON(data[48]) : undefined; // data[48] should be already migrated by auto-update
     Styles.set(Styles.parse(styleRecord));
-    await Controllers.StylePresetsEditor.ensureGroupStyles();
+    StylePresetsService.ensureGroupStyles();
 
     Icons.syncCustom();
 
@@ -461,7 +462,7 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
 
     await Layers.loadIcons();
     Layers.drawAll();
-    Styles.writeAll();
+    StyleWriter.writeAll();
     applyVignetteOptions(); // the vignette mask is renderer-owned; its applier shapes it from the store
     applyPerformanceSettings();
     applyDefaultViewboxEvents();
@@ -478,15 +479,10 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
     registerMap(mapCreatedAt);
     MapRepair.report(repairs);
     const loaded = t("Map is successfully loaded");
-    tip(
-      options.map.viewOnly ? sentences(loaded, t("It is view-only: editing is disabled")) : loaded,
-      true,
-      "success",
-      7000
-    );
+    toast(options.map.viewOnly ? sentences(loaded, t("It is view-only: editing is disabled")) : loaded, "success");
   } catch (error) {
     log.error(error);
-    clearMainTip();
+    StatusLine.clear();
 
     Dialog.message({
       message: /* html */ `${t("An error occurred while loading the map. Select a different file to load, generate a new random map or cancel the loading.")}<br>${t("Map version: {{map}}. Generator version: {{generator}}.", { map: mapVersion, generator: VERSION })}

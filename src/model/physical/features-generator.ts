@@ -65,7 +65,6 @@ export const OCEAN_SUBTYPES = ["ocean", "sea", "gulf"] as const;
 export const NON_NAVIGABLE_LAKE_SUBTYPES = new Set<string>(["dry", "frozen", "lava"]);
 
 class FeatureModule {
-  private DEEPER_LAND = 3;
   private LANDLOCKED = 2;
   private LAND_COAST = 1;
   private UNMARKED = 0;
@@ -88,18 +87,20 @@ class FeatureModule {
     increment: number;
     limit?: number;
   }) {
-    for (let distance = start, marked = Infinity; marked > 0 && distance !== limit; distance += increment) {
-      marked = 0;
-      const prevDistance = distance - increment;
-      for (let cellId = 0; cellId < neighbors.length; cellId++) {
-        if (distanceField[cellId] !== prevDistance) continue;
+    let frontier: number[] = [];
+    for (let cellId = 0; cellId < neighbors.length; cellId++)
+      if (distanceField[cellId] === start - increment) frontier.push(cellId);
 
+    for (let distance = start; frontier.length && distance !== limit; distance += increment) {
+      const marked: number[] = [];
+      for (const cellId of frontier) {
         for (const neighborId of neighbors[cellId]) {
           if (distanceField[neighborId] !== this.UNMARKED) continue;
           distanceField[neighborId] = distance;
-          marked++;
+          marked.push(neighborId);
         }
       }
+      frontier = marked;
     }
   }
 
@@ -143,7 +144,7 @@ class FeatureModule {
       const type = land ? "island" : border ? "ocean" : "lake";
       features.push({ i: featureId, land, border, type });
 
-      queue[0] = featureIds.indexOf(this.UNMARKED); // find unmarked cell
+      queue[0] = featureIds.indexOf(this.UNMARKED, firstCell + 1); // cells before firstCell are all marked
     }
 
     // markup deep ocean cells
@@ -290,11 +291,6 @@ class FeatureModule {
             distanceField[cellId] = this.LAND_COAST;
             distanceField[neighborId] = this.WATER_COAST;
             if (!haven[cellId]) defineHaven(cellId);
-          } else if (land && isNeibLand) {
-            if (distanceField[neighborId] === this.UNMARKED && distanceField[cellId] === this.LAND_COAST)
-              distanceField[neighborId] = this.LANDLOCKED;
-            else if (distanceField[cellId] === this.UNMARKED && distanceField[neighborId] === this.LAND_COAST)
-              distanceField[cellId] = this.LANDLOCKED;
           }
 
           if (!featureIds[neighborId] && land === isNeibLand) {
@@ -307,13 +303,13 @@ class FeatureModule {
       }
 
       features.push(addFeature({ firstCell, land, border, featureId, totalCells, cellsArea }));
-      queue[0] = featureIds.indexOf(this.UNMARKED); // find unmarked cell
+      queue[0] = featureIds.indexOf(this.UNMARKED, firstCell + 1); // cells before firstCell are all marked
     }
 
     this.markup({
       distanceField,
       neighbors,
-      start: this.DEEPER_LAND,
+      start: this.LANDLOCKED,
       increment: 1
     }); // markup pack land
     this.markup({

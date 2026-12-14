@@ -9,7 +9,6 @@ import { getRiverBox, toggleBasinHighlight } from "@/renderers/draw-rivers";
 import { Layers } from "@/renderers/layers";
 import { Csv } from "@/services/io/csv";
 import { Dialog } from "@/ui/dialog/dialog";
-
 import { applyLineHighlighting } from "@/ui/dialog/highlighting";
 import { bindColumnSorting, sortDataByColumns } from "@/ui/dialog/sorting";
 import { dialogState } from "@/ui/dialog/state";
@@ -22,7 +21,7 @@ import {
   type TableView
 } from "@/ui/dialog/table";
 import { highlightArea } from "@/ui/map/highlight";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
@@ -138,7 +137,8 @@ function open(): void {
     title: t("Rivers Overview"),
     width: "fit-content",
     position,
-    onClose: closeRiversOverview
+    onClose: closeRiversOverview,
+    onRefresh: riversTable.refresh
   });
 }
 
@@ -173,7 +173,7 @@ function renderDialog(): void {
   applyLineHighlighting(dialogId, ({ target, cellId }) => {
     const riverId = pack.cells.r[cellId];
     if (riverId) return riverId;
-    const river = target.closest<SVGElement>("#rivers [id^='river']");
+    const river = target.closest<SVGElement>("[data-layer=rivers] [id^='river']");
     return river && /^river\d+$/.test(river.id) ? Number(river.id.slice(5)) : undefined;
   });
 
@@ -301,12 +301,12 @@ function riverChangeTags(this: HTMLInputElement): void {
 function riverHighlightOn(event: Event): void {
   Layers.show("rivers");
   const r = +(event.target as HTMLElement).dataset.id!;
-  select("#rivers").select(`#river${r}`).attr("stroke", "red").attr("stroke-width", 1);
+  select(Layers.get("rivers").find()).select(`#river${r}`).attr("stroke", "red").attr("stroke-width", 1);
 }
 
 function riverHighlightOff(e: Event): void {
   const r = +(e.target as HTMLElement).dataset.id!;
-  select("#rivers").select(`#river${r}`).attr("stroke", null).attr("stroke-width", null);
+  select(Layers.get("rivers").find()).select(`#river${r}`).attr("stroke", null).attr("stroke-width", null);
 }
 
 function zoomToRiver(this: HTMLElement): void {
@@ -372,9 +372,8 @@ function toggleLockAll(): void {
 function triggerAllRiversRemove(): void {
   const toRemove = pack.rivers.filter(river => !river.lock).length;
   if (!toRemove) {
-    if (!pack.rivers.length) tip(t("There are no rivers to remove"), false, "error");
-    else
-      tip(t("All rivers are locked. Unlock rivers to remove them, or use Lock all to unlock first."), false, "error");
+    if (!pack.rivers.length) toast(t("There are no rivers to remove"), "error");
+    else toast(t("All rivers are locked. Unlock rivers to remove them, or use Lock all to unlock first."), "error");
     return;
   }
 

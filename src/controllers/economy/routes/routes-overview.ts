@@ -6,7 +6,6 @@ import { getRouteBox } from "@/renderers/draw-routes";
 import { Layers } from "@/renderers/layers";
 import { Csv } from "@/services/io/csv";
 import { Dialog } from "@/ui/dialog/dialog";
-
 import { bindColumnSorting, sortDataByColumns } from "@/ui/dialog/sorting";
 import { dialogState } from "@/ui/dialog/state";
 import {
@@ -18,7 +17,7 @@ import {
   type TableView
 } from "@/ui/dialog/table";
 import { highlightArea } from "@/ui/map/highlight";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
@@ -98,7 +97,8 @@ function open(): void {
     title: t("Routes Overview"),
     width: "fit-content",
     position,
-    onClose: closeRoutesOverview
+    onClose: closeRoutesOverview,
+    onRefresh: routesTable.refresh
   });
 }
 
@@ -231,7 +231,7 @@ function routeChangeTags(this: HTMLInputElement): void {
 function routeHighlightOn(event: Event): void {
   Layers.show("routes");
   const routeId = +(event.target as HTMLElement).dataset.id!;
-  select("#routes")
+  select(Layers.get("routes").find())
     .select(`#route${routeId}`)
     .attr("stroke", "red")
     .attr("stroke-width", 2)
@@ -240,7 +240,7 @@ function routeHighlightOn(event: Event): void {
 
 function routeHighlightOff(e: Event): void {
   const routeId = +(e.target as HTMLElement).dataset.id!;
-  select("#routes")
+  select(Layers.get("routes").find())
     .select(`#route${routeId}`)
     .attr("stroke", null)
     .attr("stroke-width", null)
@@ -319,9 +319,9 @@ function triggerAllRoutesRemove(): void {
   const toRemove = pack.routes.filter((route: Route) => !route.lock);
   if (!toRemove.length) {
     if (!pack.routes.length) {
-      tip(t("There are no routes to remove"), false, "error");
+      toast(t("There are no routes to remove"), "error");
     } else {
-      tip(t("All routes are locked. Unlock routes to remove them, or use Lock all to unlock first."), false, "error");
+      toast(t("All routes are locked. Unlock routes to remove them, or use Lock all to unlock first."), "error");
     }
     return;
   }
@@ -342,9 +342,9 @@ function triggerAllRoutesRemove(): void {
       const routesToRemove = pack.routes.filter((route: Route) => !route.lock);
       if (!routesToRemove.length) {
         if (!pack.routes.length) {
-          tip(t("There are no routes to remove"), false, "error");
+          toast(t("There are no routes to remove"), "error");
         } else {
-          tip(t("All routes are now locked; nothing was removed."), false, "error");
+          toast(t("All routes are now locked; nothing was removed."), "error");
         }
         return;
       }

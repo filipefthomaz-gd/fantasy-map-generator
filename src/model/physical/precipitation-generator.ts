@@ -35,7 +35,10 @@ class PrecipitationModule {
   compute(h: ArrayLike<number>, temp: ArrayLike<number>): Uint8Array {
     Math.random = Alea(options.map.seed); // the same winds for the same map, whoever rolled before
     const { cells, cellsX, cellsY, sampling, spacing } = grid;
-    let prec = new Uint8Array(cells.i.length);
+    let prec = new Uint8Array(cells.i.length); // reassigned per wind pass: pour writes into the current one
+    const pour = (cell: number, amount: number) => {
+      prec[cell] = Math.min(prec[cell] + amount, 255); // winds add up: a wrapped byte would leave the wettest cell dry
+    };
     const { dx, dy } = Lattice.getSteps(sampling, spacing);
 
     const cellsNumberModifier = (Grid.getCellsDesired() / 10000) ** 0.25;
@@ -71,21 +74,22 @@ class PrecipitationModule {
 
         for (let s = 0, current = first; s < steps; s++, current += next) {
           if (temp[current] < -5) continue; // no flux in permafrost
+          const step = s < steps - 1 ? next : 0; // on the last cell the wind leaves the map: nothing lies ahead
 
           if (h[current] < SEA_LEVEL) {
-            if (h[current + next] >= SEA_LEVEL) {
-              prec[current + next] += Math.max(humidity / rand(15, 25), 1); // coastal precipitation
+            if (h[current + step] >= SEA_LEVEL) {
+              pour(current + step, Math.max(humidity / rand(15, 25), 1)); // coastal precipitation
             } else {
               humidity = Math.min(humidity + 5 * modifier * stepLength, maxPrec); // wind gets more humidity passing water cell
-              prec[current] += 5 * modifier; // water cells precipitation (need to correctly pour water through lakes)
+              pour(current, 5 * modifier); // water cells precipitation (need to correctly pour water through lakes)
             }
             continue;
           }
 
           // land cell
-          const isPassable = h[current + next] <= MAX_PASSABLE_ELEVATION;
-          const precipitation = isPassable ? getPrecipitation(humidity, current, next, stepLength) : humidity;
-          prec[current] += precipitation;
+          const isPassable = !step || h[current + step] <= MAX_PASSABLE_ELEVATION;
+          const precipitation = isPassable ? getPrecipitation(humidity, current, step, stepLength) : humidity;
+          pour(current, precipitation);
           const evaporation = precipitation > 1.5 * stepLength ? stepLength : 0; // some humidity evaporates back to the atmosphere
           humidity = isPassable ? minmax(humidity - precipitation + evaporation, 0, maxPrec) : 0;
         }

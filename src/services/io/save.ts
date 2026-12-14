@@ -12,7 +12,7 @@ import { savedMessage } from "@/services/platform";
 import { VERSION } from "@/services/versioning";
 import { Dialog } from "@/ui/dialog/dialog";
 import { restoreFeatureMaskBounds } from "@/ui/map/zoom";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { link, parseError } from "@/utils/common-utils";
 import { isElectron } from "@/utils/environment";
 import { sentences, t } from "@/utils/i18n";
@@ -26,7 +26,7 @@ type Writer = () => Promise<void>;
 const toStorage = (): Promise<void> =>
   save(async () => {
     await writeToStorage(prepareMapData(), "quick");
-    tip(t("Map is saved to the browser storage"), false, "success");
+    toast(t("Map is saved to the browser storage"), "success");
     void navigator.storage?.persist?.(); // ask the browser not to evict the saves; asked on a user gesture only
   });
 const toMachine = (overwrite = false, viewOnly = false): Promise<void> =>
@@ -39,8 +39,8 @@ const mapFileName = (viewOnly: boolean): string => `${getFileName()}${viewOnly ?
 
 async function save(write: Writer): Promise<void> {
   if (options.app.mode)
-    return tip(t("Map cannot be saved in EDIT mode, please complete the edit and retry"), false, "error");
-  if (options.map.viewOnly) return tip(t("The map is in view-only mode and cannot be saved"), false, "warn");
+    return toast(t("Map cannot be saved in EDIT mode, please complete the edit and retry"), "error");
+  if (options.map.viewOnly) return toast(t("The map is in view-only mode and cannot be saved"), "warn");
   Dialog.closeAll(undefined, { keepMessages: true }); // save may be asked from a message
 
   try {
@@ -110,15 +110,12 @@ function prepareMapData(viewOnly = false): string {
   cloneEl.querySelector("#viewbox")?.removeAttribute("transform");
 
   // relief icons are stored in pack.relief, the layer holds only the currently visible ones
-  const cloneTerrain = cloneEl.querySelector("#terrain");
-  if (cloneTerrain) cloneTerrain.innerHTML = "";
+  Layers.get("relief").find(cloneEl)?.replaceChildren();
 
-  for (const group of Array.from(cloneEl.querySelectorAll("#emblems > g"))) group.innerHTML = "";
+  for (const group of Array.from(Layers.get("emblems").find(cloneEl)?.children ?? [])) group.innerHTML = "";
 
-  const cloneRuler = cloneEl.querySelector("#ruler");
-  if (cloneRuler) cloneRuler.innerHTML = ""; // always remove rulers
-  const cloneTradeAnimation = cloneEl.querySelector("#tradeAnimation");
-  if (cloneTradeAnimation) cloneTradeAnimation.innerHTML = ""; // always remove transient trade animations
+  Layers.get("rulers").find(cloneEl)?.replaceChildren(); // always remove rulers
+  Layers.get("trade").find(cloneEl)?.replaceChildren(); // always remove transient trade animations
   cloneEl.querySelector("#journeyOverlay")?.remove(); // transient journey path-editing handles
   cloneEl.querySelector("#journeyTravel")?.remove(); // transient journey travel animation
 
@@ -231,7 +228,7 @@ async function writeToMachine(overwrite: boolean, viewOnly: boolean): Promise<vo
 export function notifySaveOutcome(outcome: SaveOutcome): void {
   if (outcome.type === "cancelled") return;
   if (outcome.type === "saved") {
-    tip(t("Map is saved to “{{file}}”", { file: outcome.filename }), true, "success", 8000);
+    toast(t("Map is saved to “{{file}}”", { file: outcome.filename }), "success");
     return;
   }
 
@@ -250,12 +247,12 @@ export function notifySaveOutcome(outcome: SaveOutcome): void {
       // Storage preferences must never prevent a download.
     }
   }
-  tip(message, true, "success", 12000);
+  toast(message, "success");
 }
 
 async function writeToDropbox(mapData: string, filename: string): Promise<void> {
   await Services.Cloud.save(filename, mapData);
-  tip(t("Map is saved to your Dropbox"), true, "success", 8000);
+  toast(t("Map is saved to your Dropbox"), "success");
 }
 
 export const Save = { toStorage, toMachine, toDropbox, prepareMapData, writeToStorage };

@@ -25,7 +25,7 @@ import {
   type TableView
 } from "@/ui/dialog/table";
 import type { FillBoxElement } from "@/ui/elements/fill-box";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { groupByValue } from "@/utils/array-utils";
 import { getRandomColor } from "@/utils/color-utils";
 import { openURL } from "@/utils/common-utils";
@@ -119,12 +119,22 @@ function open(): void {
   currentBiomeStatistics = biomesCollectStatistics();
   biomesTable.reset();
 
-  Dialog.open(dialogId, { title: t("Biomes Editor"), onClose: closeBiomesEditor, position });
+  Dialog.open(dialogId, {
+    title: t("Biomes Editor"),
+    onClose: closeBiomesEditor,
+    position,
+    onRefresh: refreshBiomesEditor
+  });
 }
 
 function renderDialog(): void {
   Dialog.destroy(dialogId);
   const html = /* html */ `<div id="${dialogId}" class="dialog stable editorDialog">
+      <style>
+        #${dialogId} .biomeRelief { display: inline-flex; align-items: center; gap: 0.15em; font-size: 1.2em; }
+        #${dialogId} .biomeRelief svg { width: 1em; height: 1em; overflow: visible; pointer-events: none; }
+        #${dialogId} .biomeRelief small { font-size: 0.6em; opacity: 0.7; }
+      </style>
       ${renderEditorHeader({ dialogId, columns })}
       <div id="biomesBody" class="table" data-type="absolute"></div>
       <div id="biomesFooter" class="totalLine">
@@ -279,7 +289,7 @@ function biomesEditorAddLines(view: TableView<Biome>, statistics: BiomeStatistic
         </div>
         <div data-col="habitability" class="hide">
           <span data-tip="${t("Biome habitability percent")}">%</span>
-          <input data-tip="${sentences(t("Biome habitability percent"), t("Click and type to change"))}" type="number" min="0" max="9999" class="biomeHabitability" value=${habitability} />
+          <input data-tip="${sentences(t("Biome habitability percent"), t("Click and type to change"))}" type="number" min="0" max="9999" class="biomeHabitability" value=${habitability} style="width: 4em; -moz-appearance: textfield" />
         </div>
         <div data-col="development" class="hide">
           <input data-tip="${sentences(t("What the biome adds to its people's development, in points, negative for harsh lands"), t("Regenerate development in the Development Editor to apply"))}" type="number" min="-50" max="50" step="1" class="biomeDevelopment" value=${biome.development ?? 0} />
@@ -345,13 +355,22 @@ function editReliefPool(el: HTMLElement): void {
 function biomeHighlightOn(event: Event): void {
   const biome = +(event.target as HTMLElement).dataset.id!;
   const animate = transition().duration(2000).ease(easeSinIn);
-  select(`#biomes > #biome${biome}`).raise().transition(animate).attr("stroke-width", 2).attr("stroke", "#cd4c11");
+  select(Layers.get("biomes").find())
+    .select(`:scope > #biome${biome}`)
+    .raise()
+    .transition(animate)
+    .attr("stroke-width", 2)
+    .attr("stroke", "#cd4c11");
 }
 
 function biomeHighlightOff(event: Event): void {
   const biome = +(event.target as HTMLElement).dataset.id!;
   const color = pack.biomes[biome].color;
-  select(`#biomes > #biome${biome}`).transition().attr("stroke-width", 0.7).attr("stroke", color);
+  select(Layers.get("biomes").find())
+    .select(`:scope > #biome${biome}`)
+    .transition()
+    .attr("stroke-width", 0.7)
+    .attr("stroke", color);
 }
 
 function biomeChangeColor(fillBox: FillBoxElement): void {
@@ -384,7 +403,7 @@ function biomeChangeHabitability(el: HTMLInputElement): void {
   const failed = Number.isNaN(+el.value) || +el.value < 0 || +el.value > 9999;
   if (failed) {
     el.value = String(pack.biomes[biome].habitability);
-    tip(t("Please provide a valid number in range 0-9999"), false, "error");
+    toast(t("Please provide a valid number in range 0-9999"), "error");
     return;
   }
   Biomes.setHabitability(biome, +el.value);
@@ -401,7 +420,7 @@ function editBiomeNote(el: HTMLElement): void {
 function openWiki(el: HTMLElement): void {
   const biomeName = el.closest<HTMLElement>(".biomes")?.dataset.name;
   if (biomeName === "Custom" || !biomeName) {
-    tip(t("Please fill in the biome name"), false, "error");
+    toast(t("Please fill in the biome name"), "error");
     return;
   }
 
@@ -464,7 +483,7 @@ function addCustomBiome(): void {
   try {
     Biomes.add("Custom", getRandomColor(), 50);
   } catch {
-    tip(t("Maximum number of biomes reached (255), data cleansing is required"), false, "error");
+    toast(t("Maximum number of biomes reached (255), data cleansing is required"), "error");
     return;
   }
 

@@ -5,10 +5,9 @@ import { Pack } from "@/model/graph/pack-generator";
 import { Icons } from "@/model/icons";
 import { Events, type WarEvent } from "@/model/story/events";
 import type { MilitaryUnit } from "@/types/military";
-import { nth } from "@/utils/language-utils";
 import { rn, si } from "@/utils/number-utils";
 import { ra, rand } from "@/utils/probability-utils";
-import { findAllInQuadtree } from "@/utils/quadtree";
+import { findInQuadtree } from "@/utils/quadtree";
 import { requireName, requireOneOf } from "@/utils/validation-utils";
 import { getUnitPower } from "./military-units";
 import { levies, type State, States } from "./states-generator";
@@ -549,13 +548,8 @@ class MilitaryModule {
       }
       if (node.t > expected) return;
       const r = (expected - node.t) * (node.s ? 25 : 50); // search radius
-      const candidates = findAllInQuadtree(node.x, node.y, r, tree);
-      for (const c of candidates) {
-        if (c.t < expected && mergeable(node, c)) {
-          merge(node, c);
-          break;
-        }
-      }
+      const candidate = findInQuadtree(node.x, node.y, r, tree, c => c.t < expected && mergeable(node, c));
+      if (candidate) merge(node, candidate);
     });
 
     return nodes.filter(n => n.t).sort((a, b) => b.t - a.t);
@@ -618,9 +612,8 @@ class MilitaryModule {
     const raised = new Set(states);
     for (const state of this.livingStates()) if (!raised.has(state)) placed.addAll(state.military ?? []);
     const blocked = (x: number, y: number) =>
-      findAllInQuadtree(x, y, width, placed).some(
-        o => Math.abs(o.x - x) < width && Math.abs(o.y - y) < REGIMENT_SIZE * 3
-      );
+      findInQuadtree(x, y, width, placed, o => Math.abs(o.x - x) < width && Math.abs(o.y - y) < REGIMENT_SIZE * 3) !==
+      undefined;
     const deploy = (regiment: Regiment, lines: number[][], feature: number) => {
       const { x, y } = regiment;
       const distance = (i: number) => (p[i][0] - x) ** 2 + (p[i][1] - y) ** 2;
@@ -673,7 +666,7 @@ class MilitaryModule {
         : cells.burg[r.cell] && pack.burgs[cells.burg[r.cell]]
           ? pack.burgs[cells.burg[r.cell]].name
           : null;
-    const number = nth(regiments.filter(reg => reg.n === r.n && reg.i < r.i).length + 1);
+    const number = this.ordinal(regiments.filter(reg => reg.n === r.n && reg.i < r.i).length + 1);
     const form = r.n ? "Fleet" : "Regiment";
     return `${number}${proper ? ` (${proper}) ` : ` `}${form}`;
   }
@@ -702,8 +695,13 @@ class MilitaryModule {
     return equipped;
   }
 
-  /** A state's upkeep, 0 (powerless) to 1 (fully kept); 1 before the run or levying nothing */
+  /** A state's upkeep, 0 (powerless) to 1 (fully kept): the user's if set, else computed */
   getUpkeep(stateId: number): number {
+    return pack.states[stateId]?.upkeep ?? this.getComputedUpkeep(stateId);
+  }
+
+  /** Military spending against its need; 1 before the run or levying nothing */
+  getComputedUpkeep(stateId: number): number {
     const state = pack.states[stateId];
     if (!state || !levies(state) || !pack.deals?.length) return 1;
     const need = this.getUpkeepNeed(stateId);
@@ -735,6 +733,11 @@ class MilitaryModule {
     return Object.keys(regiment.u)
       .filter(name => regiment.u[name] > 0)
       .map(name => options.map.military.units.find(unit => unit.name === name)?.type);
+  }
+
+  // 1st, 2nd, 3rd, 11th
+  private ordinal(n: number): string {
+    return n + (["st", "nd", "rd"][((((n + 90) % 100) - 10) % 10) - 1] || "th");
   }
 
   private getNominalPower(stateId: number): number {
@@ -864,6 +867,15 @@ class MilitaryModule {
       for (const unit of Object.keys(regiment.u)) regiment.u[unit] = rn(regiment.u[unit] * change, 3);
       regiment.a = sum(Object.values(regiment.u));
     }
+  }
+
+  /** Fix a state's upkeep, 0–1, over the computed one; null computes it again */
+  setUpkeep(stateId: number, upkeep: number | null): void {
+    const state = pack.states[stateId];
+    if (!stateId || !state || state.removed) throw new Error(`State ${stateId} does not exist`);
+    if (upkeep === null) return void delete state.upkeep;
+    if (typeof upkeep !== "number" || !(upkeep >= 0 && upkeep <= 1)) throw new Error("The upkeep must be from 0 to 1");
+    state.upkeep = upkeep;
   }
 
   /** Make a regiment a fleet or a land regiment */

@@ -1,11 +1,12 @@
 import { color as d3Color } from "d3";
+import type { Layer } from "@/renderers/layer";
 import { log } from "@/utils/logger";
 import { ensureEl } from "@/utils/node-utils";
 import { getIsolines } from "@/utils/path-utils";
 import { buildFillPaths } from "./isoline-fills";
 import { applyStateFocusFilters } from "./overlays/state-focus";
 
-export function drawStates(): void {
+export function drawStates(layer: Layer): void {
   log.time("drawStates");
   const { cells, states } = pack;
 
@@ -24,9 +25,9 @@ export function drawStates(): void {
     }
   }
 
-  ensureEl("statesBody").innerHTML = buildFillPaths("state", isolines, index => states[index].color!);
+  layer.getChild("statesBody").innerHTML = buildFillPaths("state", isolines, index => states[index].color!);
   ensureEl("statePaths").innerHTML = clipPaths.join("");
-  ensureEl("statesHalo").innerHTML = haloPaths.join("");
+  layer.getChild("statesHalo").innerHTML = haloPaths.join("");
   applyStateFocusFilters();
 
   log.timeEnd("drawStates");

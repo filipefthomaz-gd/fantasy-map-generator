@@ -8,6 +8,7 @@ import { Goods } from "@/model/economy/goods-generator";
 import { Pack } from "@/model/graph/pack-generator";
 import type { Feature } from "@/model/physical/features-generator";
 import { Emblems } from "@/model/political/emblems-generator";
+import { getRiverCost, getTypeCost } from "@/model/society/cultures-generator";
 import { Names } from "@/model/society/names/names-generator";
 import { type LandSize, Toponyms } from "@/model/society/names/toponyms-generator";
 import { Population } from "@/model/society/population-generator";
@@ -25,7 +26,7 @@ import { minmax, rn } from "@/utils/number-utils";
 import { getPolesOfInaccessibility } from "@/utils/path-utils";
 import { gauss, generateSeed, P, ra, rand, rw } from "@/utils/probability-utils";
 import { requireAdjustments, requireName, requireOneOf } from "@/utils/validation-utils";
-import { Burgs } from "./burgs-generator";
+import { type Burg, Burgs } from "./burgs-generator";
 import type { Regiment } from "./military-generator";
 import type { Province } from "./provinces-generator";
 import { Provinces } from "./provinces-generator";
@@ -64,6 +65,7 @@ export interface State {
   military?: Regiment[];
   provinces?: number[];
   alert?: number;
+  upkeep?: number; // set by the user, 0–1: overrides the computed upkeep
   economy: StateFinance;
   label?: Label;
   note?: string;
@@ -324,18 +326,16 @@ class StatesModule {
     }
 
     for (let stateId = newStates.length; stateId < count; stateId++) {
-      let capital = null;
-      for (const burg of sortedBurgs) {
-        if (!capitalsTree.find(burg.x, burg.y, spacing)) {
-          burg.capital = 1;
-          capital = burg;
-          capitalsTree.add([burg.x, burg.y]);
-          Burgs.changeGroup(capital, null);
-          break;
-        }
-        spacing = Math.max(spacing - 1, 1);
+      const isFree = (burg: Burg) => !capitalsTree.find(burg.x, burg.y, spacing);
+      let capital = sortedBurgs.find(isFree);
+      while (!capital && spacing > 1) {
+        spacing = Math.max(spacing / 1.2, 1); // shrink only when no burg is far enough from all capitals
+        capital = sortedBurgs.find(isFree);
       }
       if (!capital) break;
+      capital.capital = 1;
+      capitalsTree.add([capital.x, capital.y]);
+      Burgs.changeGroup(capital, null);
 
       const culture = capital.culture ?? 0;
       const nomadic = [1, 2, 3, 4].includes(pack.cells.biome[capital.cell]);
@@ -441,19 +441,6 @@ class StatesModule {
     return 0;
   }
 
-  private getRiverCost(r: number, i: number, type: string) {
-    if (type === "River") return r ? 0 : 100; // penalty for river cultures
-    if (!r) return 0; // no penalty for others if there is no river
-    return minmax(pack.cells.fl[i] / 10, 20, 100); // river penalty from 20 to 100 based on flux
-  }
-
-  private getTypeCost(t: number, type: string) {
-    if (t === 1) return type === "Naval" || type === "Lake" ? 0 : type === "Nomadic" ? 60 : 20; // penalty for coastline
-    if (t === 2) return type === "Naval" || type === "Nomadic" ? 30 : 0; // low penalty for land level 2 for Navals and nomads
-    if (t !== -1) return type === "Naval" || type === "Lake" ? 100 : 0; // penalty for mainland for navals
-    return 0;
-  }
-
   generate() {
     pack.events = [];
     pack.states = this.createStates();
@@ -476,7 +463,8 @@ class StatesModule {
     const queue = new FlatQueue<{ e: number; p: number; s: number; b: number }>();
     const cost: number[] = [];
 
-    const growthRate = (cells.i.length / 2) * options.generation.states.growthRate; // limit cost for state growth
+    const density = Math.sqrt(10000 / options.map.graph.points); // a path's cost grows with the cells it crosses
+    const growthRate = (cells.i.length / 2) * density * options.generation.states.growthRate; // limit cost for state growth
 
     // remove state from all cells except of locked
     for (const cellId of cells.i) {
@@ -511,8 +499,8 @@ class StatesModule {
         const populationCost = cells.h[e] < 20 ? 0 : cells.s[e] ? Math.max(20 - cells.s[e], 0) : 5000;
         const biomeCost = this.getBiomeCost(b, cells.biome[e], type);
         const heightCost = this.getHeightCost(pack.features[cells.f[e]], cells.h[e], type);
-        const riverCost = this.getRiverCost(cells.r[e], e, type);
-        const typeCost = this.getTypeCost(cells.t[e], type);
+        const riverCost = getRiverCost(cells.r[e], e, type);
+        const typeCost = getTypeCost(cells.t[e], type);
         const cellCost = Math.max(cultureCost + populationCost + biomeCost + heightCost + riverCost + typeCost, 0);
         const totalCost = p + 10 + cellCost / states[s].expansionism;
 
@@ -739,11 +727,11 @@ class StatesModule {
           if (i === f || i === suzerain || states[i].removed) continue;
           states[f].diplomacy![i] = states[suzerain].diplomacy![i];
           if (states[suzerain].diplomacy![i] === "Suzerain") states[f].diplomacy![i] = "Ally";
-          for (let e = 1; e < states.length; e++) {
-            if (e === f || e === suzerain || states[e].removed) continue;
-            if (states[e].diplomacy![suzerain] === "Suzerain" || states[e].diplomacy![suzerain] === "Vassal") continue;
-            states[e].diplomacy![f] = states[e].diplomacy![suzerain];
-          }
+        }
+        for (let e = 1; e < states.length; e++) {
+          if (e === f || e === suzerain || states[e].removed) continue;
+          if (states[e].diplomacy![suzerain] === "Suzerain" || states[e].diplomacy![suzerain] === "Vassal") continue;
+          states[e].diplomacy![f] = states[e].diplomacy![suzerain];
         }
         continue;
       }
@@ -763,12 +751,7 @@ class StatesModule {
           cells.f[states[f].center] !== cells.f[states[t].center];
         const neib = naval ? false : states[f].neighbors!.includes(t);
         const neibOfNeib =
-          naval || neib
-            ? false
-            : states[f]
-                .neighbors!.map(n => states[n].neighbors)
-                .join("")
-                .includes(t.toString());
+          naval || neib ? false : states[f].neighbors!.some(n => n && states[n].neighbors!.includes(t)); // Neutrals link no one
 
         let status = naval ? rw(navals) : neib ? rw(neibs) : neibOfNeib ? rw(neibsOfNeibs) : rw(far);
 
@@ -934,6 +917,7 @@ class StatesModule {
       return tier;
     });
 
+    const diversities = this.getDiversities();
     const monarchy = ["Duchy", "Grand Duchy", "Principality", "Kingdom", "Empire"]; // per expansionism tier
     const republic = {
       Republic: 75,
@@ -1060,7 +1044,7 @@ class StatesModule {
       s.economy.marketFee = this.defineMarketFee(s);
       s.economy.tariffs = this.defineTariffs(s);
       s.alert = this.defineAlert(s);
-      s.economy.budget = this.defineBudget(s, this.defineCorruption(s));
+      s.economy.budget = this.defineBudget(s, this.defineCorruption(s, diversities[s.i]));
     }
   }
 
@@ -1129,12 +1113,12 @@ class StatesModule {
   }
 
   /** Percent of each expense officials pocket */
-  defineCorruption(state: State): number {
+  defineCorruption(state: State, diversity = this.getDiversity(state)): number {
     if (!levies(state)) return 0;
     const form =
       (CORRUPTION_BY_FORM[state.form || ""] ?? CORRUPTION_BY_FORM.Monarchy) *
       (DESPOTIC_FORMS.includes(state.formName || "") ? 2 : 1);
-    return Math.round(form + SIZE_CORRUPTION * this.getSize(state) + DIVERSITY_CORRUPTION * this.getDiversity(state));
+    return Math.round(form + SIZE_CORRUPTION * this.getSize(state) + DIVERSITY_CORRUPTION * diversity);
   }
 
   /** Size against the largest state by root of cells, 0–1; 0 for a lone city-state */
@@ -1145,18 +1129,24 @@ class StatesModule {
 
   /** Share of people outside its culture and its capital's faith, each counting half: 0 to 1 */
   getDiversity(state: State): number {
-    const { cells, burgs } = pack;
-    const religion = cells.religion?.[burgs[state.capital]?.cell ?? -1] || 0;
-    let people = 0;
-    let strangers = 0;
+    return this.getDiversities()[state.i] ?? 0;
+  }
+
+  /** getDiversity of every state, by state id, in one pass over the cells */
+  private getDiversities(): Float64Array {
+    const { cells, burgs, states } = pack;
+    const faiths = states.map(state => cells.religion?.[burgs[state.capital]?.cell ?? -1] || 0);
+    const people = new Float64Array(states.length);
+    const strangers = new Float64Array(states.length);
     for (let i = 0; i < cells.i.length; i++) {
-      if (cells.state[i] !== state.i) continue;
+      const state = states[cells.state[i]];
+      if (!state) continue;
       const weight = (cells.pop[i] || 0) + (cells.burg[i] ? burgs[cells.burg[i]]?.population || 0 : 0);
-      people += weight;
-      if (cells.culture[i] !== state.culture) strangers += weight / 2;
-      if ((cells.religion?.[i] || 0) !== religion) strangers += weight / 2;
+      people[state.i] += weight;
+      if (cells.culture[i] !== state.culture) strangers[state.i] += weight / 2;
+      if ((cells.religion?.[i] || 0) !== faiths[state.i]) strangers[state.i] += weight / 2;
     }
-    return people ? strangers / people : 0;
+    return strangers.map((value, id) => (people[id] ? value / people[id] : 0));
   }
 
   /** The form's fee, moved as the sales tax is: no extra random roll, so generation is unchanged */
@@ -1276,8 +1266,7 @@ class StatesModule {
   /** Redraw state borders from their capitals, types and expansionism; provinces are regenerated */
   recalculate(): void {
     this.expandStates();
-    Provinces.generate();
-    Provinces.getPoles();
+    Provinces.regenerate(false); // keeps locked provinces and the provinces of locked states
     this.getPoles();
     this.findNeighbors();
     this.collectStatistics();

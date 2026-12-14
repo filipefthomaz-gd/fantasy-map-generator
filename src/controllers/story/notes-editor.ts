@@ -8,10 +8,10 @@ import { fonts } from "@/services/fonts";
 import { Csv } from "@/services/io/csv";
 import { speak } from "@/services/speech";
 import { Dialog } from "@/ui/dialog/dialog";
-
+import { speakButton } from "@/ui/dialog/dialog-helpers";
 import { highlightElement } from "@/ui/map/highlight";
 import { zoomTo } from "@/ui/map/zoom";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl, findEl } from "@/utils/node-utils";
 import { errorText } from "@/utils/string-utils";
@@ -122,7 +122,7 @@ function renderDialog(): void {
         <strong>${t("Element")}:</strong>
         <select id="notesSelect" data-tip="${t("Select the element the note belongs to")}"></select>
         <strong id="notesName" data-tip="${t("The element name, edited in the element's own editor")}"></strong>
-        <span id="notesNameSpeak" data-tip="${sentences(t("Speak the name"), t("You can change voice and language in options"))}" class="speaker">🔊</span>
+        ${speakButton("notesNameSpeak")}
       </div>
       ${getToolbarHtml("notesToolbar")}
       <div id="notesLegend" class="notes-legend"></div>
@@ -165,7 +165,7 @@ function closeNotesEditor(): void {
 
 function selectedRef(): EntityRef | undefined {
   const ref = MapEntities.parseKey(ensureEl<HTMLSelectElement>("notesSelect").value);
-  if (!ref) tip(t("Note element is not found"), true, "error", 4000);
+  if (!ref) toast(t("Note element is not found"), "error");
   return ref;
 }
 
@@ -206,7 +206,7 @@ function toggleSourceMode(): void {
     setEditorHtml(quill, source.value);
     setSourceMode(false);
   } else {
-    tip(t("The note has markup the rich text editor cannot keep, so it stays in HTML mode"), false, "error", 4000);
+    toast(t("The note has markup the rich text editor cannot keep, so it stays in HTML mode"), "error");
   }
 }
 
@@ -266,7 +266,7 @@ function validateHighlightElement(): void {
   const position = MapEntities.getPosition(ref);
   if (position) return void zoomTo(position[0], position[1], 8, 1600);
 
-  tip(t("This element is not drawn on the map on its own"), false, "warn", 4000);
+  toast(t("This element is not drawn on the map on its own"), "warn");
 }
 
 function removeSelectedNote(): void {
@@ -326,7 +326,7 @@ function uploadLegends(text: string): void {
   const message = rejected
     ? t("Loaded {{applied}} note(s), {{rejected}} skipped as their element is not on the map", { applied, rejected })
     : t("Loaded {{applied}} note(s)", { applied });
-  tip(message, true, "success", 6000);
+  toast(message, "success");
 
   const [first] = Notes.list();
   if (first) open(first.ref);

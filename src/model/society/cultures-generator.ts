@@ -8,12 +8,12 @@ import { Emblems } from "@/model/political/emblems-generator";
 import { NameBases } from "@/model/society/names/name-bases";
 import type { Emblem } from "@/types/emblems";
 import type { PackedGraph } from "@/types/packed-graph";
-import { Dialog } from "@/ui/dialog/dialog";
 import { getColors, getRandomColor, requireColor } from "@/utils/color-utils";
 import { FlatQueue } from "@/utils/flat-queue";
 import { t } from "@/utils/i18n";
 import { abbreviate } from "@/utils/language-utils";
 import { log } from "@/utils/logger";
+import { report } from "@/utils/notices";
 import { minmax, rn } from "@/utils/number-utils";
 import { biased, P, ra, rand, rw } from "@/utils/probability-utils";
 import { requireCode, requireName, requireOneOf, requireOrigins } from "@/utils/validation-utils";
@@ -1623,7 +1623,7 @@ class CulturesGenerator {
     const populated = this.cells.i.filter((i: number) => this.cells.s[i]); // populated cells
 
     if (populated.length < count * 25) {
-      count = Math.floor(populated.length / 50);
+      count = Math.ceil(populated.length / 25); // a tiny land still gets a culture
       if (!count) {
         log.warn(`There are no populated cells. Cannot generate cultures`);
         pack.cultures = [
@@ -1638,15 +1638,20 @@ class CulturesGenerator {
         ];
         this.cells.culture = cultureIds;
 
-        Dialog.message({
-          message: `${t("The climate is harsh and people cannot live in this world.")}<br>${t("No cultures, states and burgs will be created.")}<br>${t("Please consider changing climate settings in the World Configurator")}`,
-          title: t("Extreme climate warning")
-        });
+        report(
+          [
+            `<b>${t("Extreme climate warning")}</b>`,
+            t("The climate is harsh and people cannot live in this world."),
+            t("No cultures, states and burgs will be created."),
+            t("Please consider changing climate settings in the World Configurator")
+          ].join("<br>")
+        );
         return;
       } else {
         log.warn(`Not enough populated cells (${populated.length}). Will generate only ${count} cultures`);
-        Dialog.message({
-          message: [
+        report(
+          [
+            `<b>${t("Extreme climate warning")}</b>`,
             t("There are only {{populated}} populated cells and it's insufficient livable area.", {
               populated: populated.length
             }),
@@ -1655,9 +1660,8 @@ class CulturesGenerator {
               limit: options.generation.cultures.limit
             }),
             t("Please consider changing climate settings in the World Configurator")
-          ].join("<br>"),
-          title: t("Extreme climate warning")
-        });
+          ].join("<br>")
+        );
       }
     }
 
@@ -1674,7 +1678,10 @@ class CulturesGenerator {
         if (defaultCultures.every(d => d.odd === 1)) return defaultCultures.splice(0, culturesNumber) as Culture[];
       }
 
-      for (let culture: Culture, rnd: number, i = 0; cultures.length < culturesNumber && defaultCultures.length > 0; ) {
+      while (cultures.length < culturesNumber && defaultCultures.length > 0) {
+        let culture: Culture;
+        let rnd: number;
+        let i = 0; // attempts for this pick
         do {
           rnd = rand(defaultCultures.length - 1);
           culture = defaultCultures[rnd] as Culture;
@@ -1698,7 +1705,9 @@ class CulturesGenerator {
       let spacing = (options.map.graph.width + options.map.graph.height) / 2 / count;
       const MAX_ATTEMPTS = 100;
 
-      const sorted = [...populated].sort((a, b) => sortingFn(b) - sortingFn(a));
+      const score = new Float64Array(this.cells.i.length);
+      for (const i of populated) score[i] = sortingFn(i);
+      const sorted = [...populated].sort((a, b) => score[b] - score[a]);
       const max = Math.floor(sorted.length / 2);
 
       let cellId = 0;
@@ -1715,10 +1724,10 @@ class CulturesGenerator {
     const defineCultureType = (i: number) => {
       if (this.cells.h[i] < 70 && [1, 2, 4].includes(this.cells.biome[i])) return "Nomadic"; // high penalty in forest biomes and near coastline
       if (this.cells.h[i] > 50) return "Highland"; // no penalty for hills and mountains, high for other elevations
-      const f = pack.features[this.cells.f[this.cells.haven[i]]]; // opposite feature
-      if (f.type === "lake" && f.cells > 5) return "Lake"; // low water cross penalty and high for growth not along coastline
+      const f = this.cells.t[i] === 1 ? pack.features[this.cells.f[this.cells.haven[i]]] : null; // opposite feature, coastal cells only
+      if (f?.type === "lake" && f.cells > 5) return "Lake"; // low water cross penalty and high for growth not along coastline
       if (
-        (this.cells.harbor[i] && f.type !== "lake" && P(0.1)) ||
+        (this.cells.harbor[i] && f?.type !== "lake" && P(0.1)) ||
         (this.cells.harbor[i] === 1 && P(0.6)) ||
         (pack.features[this.cells.f[i]].subtype === "isle" && P(0.4))
       )
@@ -1739,11 +1748,17 @@ class CulturesGenerator {
       return rn(((Math.random() * options.generation.cultures.sizeVariety) / 2 + 1) * base, 1);
     };
 
+    // kept cultures get new ids by position: their origins must follow
+    const keptIds = new Map(cultures.flatMap((c, at): [number, number][] => (c.lock ? [[c.i!, at + 1]] : [])));
+    keptIds.set(0, 0);
+
     cultures.forEach((c: Culture, i: number) => {
       const newId = i + 1;
 
       if (c.lock) {
         codes.push(c.code as string);
+        const origins = (c.origins ?? []).flatMap(origin => keptIds.get(origin ?? 0) ?? []);
+        c.origins = origins.length ? origins : [0];
         const lockedCenter = c.center === undefined ? undefined : this.cells.p[c.center];
         if (lockedCenter) centers.add(lockedCenter);
 
@@ -1809,19 +1824,16 @@ class CulturesGenerator {
     if (pack.cells.h[center] < 20) throw new Error("A culture center cannot be placed in the water");
     if (pack.cultures.some(c => c.i && !c.removed && c.center === center))
       throw new Error(`Cell ${center} is already a culture center`);
-    const defaultCultures = this.getDefault();
-    let culture: number, base: string, name: string, ancestry: string | undefined, development: number | undefined;
+    const usedNames = new Set(pack.cultures.filter(c => c.i && !c.removed).map(c => c.name));
+    const preset = this.getDefault().find(c => !c.name || !usedNames.has(c.name)); // a set's culture not on the map yet
+    let base: string, name: string, ancestry: string | undefined, development: number | undefined;
 
-    if (pack.cultures.length < defaultCultures.length) {
-      // add one of the default cultures
-      culture = pack.cultures.length;
-      base = defaultCultures[culture].base;
-      name = defaultCultures[culture].name || Names.getPeople(base);
-      ancestry = defaultCultures[culture].ancestry;
-      development = defaultCultures[culture].development;
+    if (preset) {
+      ({ base, ancestry, development } = preset);
+      name = preset.name || Names.getPeople(base);
     } else {
       // add random culture based on one of the current ones
-      culture = rand(pack.cultures.length - 1);
+      const culture = rand(pack.cultures.length - 1);
       base = pack.cultures[culture].base;
       name = Names.getPeople(base);
       ancestry = pack.cultures[culture].ancestry;
@@ -1900,19 +1912,6 @@ class CulturesGenerator {
       if (type === "Highland") return 0; // no penalty for highlanders on highlands
       if (h >= 67) return 200; // general mountains crossing penalty
       if (h >= 44) return 30; // general hills crossing penalty
-      return 0;
-    };
-
-    const getRiverCost = (riverId: number, cellId: number, type: string) => {
-      if (type === "River") return riverId ? 0 : 100; // penalty for river cultures
-      if (!riverId) return 0; // no penalty for others if there is no river
-      return minmax(cells.fl[cellId] / 10, 20, 100); // river penalty from 20 to 100 based on flux
-    };
-
-    const getTypeCost = (t: number, type: string) => {
-      if (t === 1) return type === "Naval" || type === "Lake" ? 0 : type === "Nomadic" ? 60 : 20; // penalty for coastline
-      if (t === 2) return type === "Naval" || type === "Nomadic" ? 30 : 0; // low penalty for land level 2 for Navals and nomads
-      if (t !== -1) return type === "Naval" || type === "Lake" ? 100 : 0; // penalty for mainland for navals
       return 0;
     };
 
@@ -2120,3 +2119,18 @@ class CulturesGenerator {
 }
 
 export const Cultures = new CulturesGenerator();
+
+/** Expansion cost of crossing a cell's river, for cultures and states of the culture type */
+export function getRiverCost(riverId: number, cellId: number, type: string): number {
+  if (type === "River") return riverId ? 0 : 100; // penalty for river cultures
+  if (!riverId) return 0; // no penalty for others if there is no river
+  return minmax(pack.cells.fl[cellId] / 10, 20, 100); // river penalty from 20 to 100 based on flux
+}
+
+/** Expansion cost of a cell by its distance to water, for cultures and states of the culture type */
+export function getTypeCost(t: number, type: string): number {
+  if (t === 1) return type === "Naval" || type === "Lake" ? 0 : type === "Nomadic" ? 60 : 20; // penalty for coastline
+  if (t === 2) return type === "Naval" || type === "Nomadic" ? 30 : 0; // low penalty for land level 2 for Navals and nomads
+  if (t !== -1) return type === "Naval" || type === "Lake" ? 100 : 0; // penalty for mainland for navals
+  return 0;
+}

@@ -1,6 +1,8 @@
 // Generic ordered-steps runner
 
 import { log } from "@/utils/logger";
+import { takeReports } from "@/utils/notices";
+import { aside } from "@/utils/probability-utils";
 import { errorText } from "@/utils/string-utils";
 
 export interface PipelineStep<Id extends string = string, TContext = void> {
@@ -21,13 +23,15 @@ export class Pipeline<Id extends string = string, TContext = void> {
     log.group(this.name);
     log.time(this.name);
     const start = performance.now();
+    takeReports(); // a run reports only its own messages
 
     try {
       for (const step of this.steps) {
         log.time(step.id);
         const stepStart = performance.now();
         try {
-          await step.run(context);
+          const result = step.run(context);
+          if (result instanceof Promise) await aside(result); // the pause leaves the map's sequence untouched
         } catch (error) {
           const reason = errorText(error);
           throw new Error(`${this.name} failed at step "${step.id}": ${reason}`, { cause: error });

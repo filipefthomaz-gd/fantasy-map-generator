@@ -1,7 +1,7 @@
 import { color, curveBasisClosed, interpolateYlOrRd, line, type Selection, select } from "d3";
+import type { Layer } from "@/renderers/layer";
 import type { PackedGraph } from "@/types/packed-graph";
 import { log } from "@/utils/logger";
-import { ensureEl } from "@/utils/node-utils";
 import { si } from "@/utils/number-utils";
 import { connectVertices, getIsolines } from "@/utils/path-utils";
 import { round } from "@/utils/string-utils";
@@ -18,10 +18,12 @@ type PopulationMode = "isoline" | "province" | "cell";
 // Persisted across redraws so toggling doesn't reset the mode
 let populationMode: PopulationMode = "province";
 
-const population = () => select(ensureEl<SVGGElement>("population"));
+let populationLayer: Layer;
+const population = () => select(populationLayer.getEl());
 
-export function drawPopulation(): void {
+export function drawPopulation(layer: Layer): void {
   log.time("drawPopulation");
+  populationLayer = layer;
 
   population().selectAll("*").remove();
 
@@ -369,7 +371,7 @@ function drawLegend(thresholds: number[], distUnit: string): void {
   modes.forEach(({ mode, label }, idx) => {
     drawToggleButton(g, x0 + LEGEND_PADDING + idx * btnW, toggleY, btnW, label, populationMode === mode, () => {
       populationMode = mode;
-      drawPopulation();
+      drawPopulation(populationLayer);
     });
   });
 

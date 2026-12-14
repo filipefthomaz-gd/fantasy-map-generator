@@ -2,7 +2,7 @@
 // provinces and population) that can be restored later. Not persisted in the .map file (fork-only)
 import { Layers } from "@/renderers/layers";
 import { Dialog } from "@/ui/dialog/dialog";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { t } from "@/utils/i18n";
 import { ensureEl } from "@/utils/node-utils";
 import { rn } from "@/utils/number-utils";
@@ -73,7 +73,10 @@ function renderDialog(): void {
 }
 
 function saveSnapshot(): void {
-  if (!pack.cells?.i?.length) return void tip("Generate or load a map first", true, "warn");
+  if (!pack.cells?.i?.length) {
+    toast("Generate or load a map first", "warn");
+    return;
+  }
 
   const year = +ensureEl<HTMLInputElement>("timelineYear").value;
   const label = ensureEl<HTMLInputElement>("timelineLabel").value.trim() || `Year ${year}`;
@@ -108,7 +111,7 @@ function saveSnapshot(): void {
   ensureEl<HTMLInputElement>("timelineLabel").value = "";
   ensureEl<HTMLInputElement>("timelineNote").value = "";
   renderList();
-  tip(`Snapshot saved: ${label} (Year ${year})`, true, "success");
+  toast(`Snapshot saved: ${label} (Year ${year})`, "success");
 }
 
 function loadSnapshot(index: number): void {
@@ -129,7 +132,7 @@ function loadSnapshot(index: number): void {
   pack.cells.pop = Float32Array.from(snap.cellPop.split(","), Number);
 
   Layers.drawAll();
-  tip(`Loaded: ${snap.label} (Year ${snap.year})`, true, "success");
+  toast(`Loaded: ${snap.label} (Year ${snap.year})`, "success");
 }
 
 function deleteSnapshot(index: number): void {

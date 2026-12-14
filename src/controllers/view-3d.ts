@@ -7,8 +7,9 @@ import { Services } from "@/services";
 import { getFileName } from "@/services/io/file-name";
 import { savedMessage } from "@/services/platform";
 import { Dialog } from "@/ui/dialog/dialog";
-
-import { overlayMainTip, tip } from "@/ui/tooltips";
+import { checkbox } from "@/ui/elements/checkbox";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { downloadFile } from "@/utils/file-utils";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl, findEl } from "@/utils/node-utils";
@@ -36,20 +37,13 @@ const create = (canvas: HTMLCanvasElement, type = "viewMesh") =>
     m => m.create(canvas, type),
     () => {
       hideLoading();
-      notify(t("Cannot load 3d library"), "error", 4000);
+      notify(t("Cannot load 3d library"), "error");
       return false;
     }
   );
-// the bake, textures and satellite pass take seconds on big maps; pinned over any edit-mode hint until the scene is
-// on screen, then that hint is back
-let restoreTip: (() => void) | null = null;
-const showLoading = () => {
-  restoreTip ??= overlayMainTip(`${t("Loading")}…`);
-};
-const hideLoading = () => {
-  restoreTip?.();
-  restoreTip = null;
-};
+// the bake, textures and satellite pass take seconds on big maps; pinned over any edit-mode hint until the scene is on screen
+const showLoading = () => StatusLine.pin("view3dLoading", `${t("Loading")}…`);
+const hideLoading = () => StatusLine.unpin("view3dLoading");
 const redraw = () => loadRenderer().then(m => m.redraw());
 const update = () => loadRenderer().then(m => m.update());
 const stop = () => loadRenderer().then(m => m.stop());
@@ -78,7 +72,7 @@ const saveScreenshot = async () => {
   link.download = `${getFileName()}.jpeg`;
   link.href = url;
   link.click();
-  tip(savedMessage(t("Screenshot")), true, "success", 7000);
+  toast(savedMessage(t("Screenshot")), "success");
 };
 const saveOBJ = async () =>
   downloadFile(await (await loadRenderer()).exportOBJ(), `${getFileName()}.obj`, "text/plain;charset=UTF-8");
@@ -132,15 +126,15 @@ async function open(type: string): Promise<void> {
   if (!started) return enterStandard();
 
   canvas.style.display = "block";
-  canvas.onmouseenter = () => {
-    const help = [
-      t("Drag to pan"),
-      t("Scroll to zoom"),
-      t("Right-click drag to rotate"),
-      t("O to toggle options")
-    ].join(" • ");
-    +canvas.dataset.hovered! > 2 ? tip("") : tip(help);
+  canvas.dataset.tip = [
+    t("Drag to pan"),
+    t("Scroll to zoom"),
+    t("Right-click drag to rotate"),
+    t("O to toggle options")
+  ].join(" • ");
+  canvas.onmouseleave = () => {
     canvas.dataset.hovered = String((+canvas.dataset.hovered! | 0) + 1);
+    if (+canvas.dataset.hovered > 2) delete canvas.dataset.tip; // learnt by now
   };
 
   if (type === "heightmap3DView") {
@@ -245,37 +239,30 @@ function renderOptionsDialog(): void {
           </div>
         </div>
         <div data-tip="${t("Toggle 3d labels")}" style="margin: 0.6em 0 0.3em -0.2em">
-          <input id="options3dMeshLabels3d" class="checkbox" type="checkbox" />
-          <label for="options3dMeshLabels3d" class="checkbox-label"><i>${t("Show labels as sprites")}</i></label>
+          ${checkbox("options3dMeshLabels3d", `<i>${t("Show labels as sprites")}</i>`)}
         </div>
         <div data-tip="${t("Toggle sky mode")}" style="margin: 0.6em 0 0.3em -0.2em">
-          <input id="options3dMeshSkyMode" class="checkbox" type="checkbox" />
-          <label for="options3dMeshSkyMode" class="checkbox-label"><i>${t("Show sky and extend water")}</i></label>
+          ${checkbox("options3dMeshSkyMode", `<i>${t("Show sky and extend water")}</i>`)}
         </div>
         <div
           data-tip="${t("Increases the polygon count to smooth the sharp points. Please note that it can take some time to calculate")}"
           style="margin: 0.6em 0 0.3em -0.2em"
         >
-          <input id="options3dSubdivide" class="checkbox" type="checkbox" />
-          <label for="options3dSubdivide" class="checkbox-label"
-            ><i>${t("Smooth geometry")} <small style="color: darkred">[${t("slow")}]</small></i></label
-          >
+          ${checkbox("options3dSubdivide", `<i>${t("Smooth geometry")} <small style="color: darkred">[${t("slow")}]</small></i>`)}
         </div>
 
         <div
           data-tip="${t("Texture the terrain as a satellite image. Replaces the standard map texture")}"
           style="margin: 0.6em 0 0.3em -0.2em"
         >
-          <input id="options3dSatellite" class="checkbox" type="checkbox" />
-          <label for="options3dSatellite" class="checkbox-label"><i>${t("Satellite texture")}</i></label>
+          ${checkbox("options3dSatellite", `<i>${t("Satellite texture")}</i>`)}
         </div>
 
         <div
           data-tip="${t("Bake procedural erosion detail into the 3D terrain. Visual only, the map data is not changed")}"
           style="margin: 0.6em 0 0.3em -0.2em"
         >
-          <input id="options3dErosion" class="checkbox" type="checkbox" />
-          <label for="options3dErosion" class="checkbox-label"><i>${t("Erode terrain")}</i></label>
+          ${checkbox("options3dErosion", `<i>${t("Erode terrain")}</i>`)}
         </div>
 
         <div id="options3dErosionSection" style="display: none">
@@ -313,8 +300,7 @@ function renderOptionsDialog(): void {
         </div>
 
         <div data-tip="${t("Toggle wireframe mode")}" style="margin: 0.6em 0 0.3em -0.2em">
-          <input id="options3dMeshWireframeMode" class="checkbox" type="checkbox" />
-          <label for="options3dMeshWireframeMode" class="checkbox-label"><i>${t("Show wireframe")}</i></label>
+          ${checkbox("options3dMeshWireframeMode", `<i>${t("Show wireframe")}</i>`)}
         </div>
         <div data-tip="${t("Set sky and water color")}" id="options3dColorSection" style="display: none">
           <span>${t("Sky")}:</span
@@ -539,7 +525,7 @@ function onToggleErosion(): void {
   const enabled = !options.app.threeD.erosion;
   ensureEl("options3dErosionSection").style.display = enabled ? "block" : "none";
   ensureEl<HTMLInputElement>("options3dSubdivide").disabled = enabled; // dense geometry: subdivision ignored
-  if (enabled) tip(t("Baking eroded terrain..."), false, "warn", 4000);
+  if (enabled) toast(t("Baking eroded terrain..."), "warn");
   void toggleErosion();
 }
 
@@ -560,7 +546,7 @@ function onChangeErosionRiverDepth(this: HTMLInputElement): void {
 }
 
 function onToggleSatellite(): void {
-  if (!options.app.threeD.satellite) tip(t("Baking satellite texture..."), false, "warn", 4000);
+  if (!options.app.threeD.satellite) toast(t("Baking satellite texture..."), "warn");
   void toggleSatellite();
 }
 

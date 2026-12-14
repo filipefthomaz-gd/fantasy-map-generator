@@ -36,7 +36,7 @@ import { Dialog } from "@/ui/dialog/dialog";
 import { applyZoomExtent, fitMapToScreen, setViewport } from "@/ui/map/canvas";
 import { constrainZoom, setMapZoom, setTranslateExtent, setZoomExtent } from "@/ui/map/zoom";
 import { bindPinIcons } from "@/ui/pin-icons";
-import { tip } from "@/ui/tooltips";
+import { toast } from "@/ui/toasts";
 import { Catalog, sentences, t } from "@/utils/i18n";
 import { DEBUG_MODES, log } from "@/utils/logger";
 import { applyOption, ensureEl, findEl } from "@/utils/node-utils";
@@ -502,31 +502,27 @@ const TEMPLATE = /* html */ `
     </tr>
   </table>
   <p data-tip="${t("Open the map configurators or reset all options")}">${t("Configure")}:</p>
-  <div style="display: flex; flex-wrap: wrap; gap: 0.3em; margin: 0.3em 0.3em 0">
+  <div class="optionsActions">
     <button
       id="configureWorld"
-      style="flex: 1; min-width: max-content"
       data-tip="${t("Open the World Configurator to set the map position on the globe and the world climate")}"
     >
       ${t("Climate")}
     </button>
     <button
       id="setupLore"
-      style="flex: 1; min-width: max-content"
       data-tip="${t("Click to name the map, date its calendar and describe the world")}"
     >
       ${t("Lore")}
     </button>
     <button
       id="openAdvancedOptions"
-      style="flex: 1; min-width: max-content"
       data-tip="${t("Open advanced options: settings for experienced users")}"
     >
       ${t("Advanced")}
     </button>
     <button
       id="optionsReset"
-      style="flex: 1; min-width: max-content"
       data-tip="${t("Click to restore default options and reload the page")}"
     >
       ${t("Reset")}
@@ -719,7 +715,7 @@ function onMapSizeChange(): void {
 
   if (options.generation.graph.width > window.innerWidth || options.generation.graph.height > window.innerHeight) {
     const size = `${window.innerWidth} x ${window.innerHeight}`;
-    tip(t("Map size is larger than the window ({{size}}). It can affect performance", { size }), false, "warn", 4000);
+    toast(t("Map size is larger than the window ({{size}}). It can affect performance", { size }), "warn");
   }
 }
 
@@ -800,7 +796,7 @@ function changeUiSize(value: number): void {
 const maxUiSize = () => rn(Math.min(window.innerHeight / 465, window.innerWidth / 302), 1);
 
 function changeTooltipSize(value: number): void {
-  ensureEl("tooltip").style.fontSize = `calc(${value}px + 0.5vw)`;
+  document.documentElement.style.setProperty("--tooltip-size", `${value}px`);
 }
 
 /**

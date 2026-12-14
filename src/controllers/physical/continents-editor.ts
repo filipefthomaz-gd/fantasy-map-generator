@@ -17,7 +17,6 @@ import {
   type TableView
 } from "@/ui/dialog/table";
 import type { FillBoxElement } from "@/ui/elements/fill-box";
-import { tip } from "@/ui/tooltips";
 import { downloadFile } from "@/utils/file-utils";
 import { isLand } from "@/utils/height-utils";
 import { t } from "@/utils/i18n";
@@ -195,8 +194,7 @@ function addLines(view: TableView<ContinentStats>): void {
   renderEditorPagination(ensureEl("continentsFooter"), view, continentsTable.goto);
 
   body.querySelectorAll<HTMLElement>(":scope > div.states").forEach($line => {
-    $line.addEventListener("mouseenter", () => tip(`Continent: ${$line.dataset.name}`, true, "success"));
-    $line.addEventListener("mouseleave", () => tip(""));
+    $line.dataset.tip = `Continent: ${$line.dataset.name}`;
   });
   for (const $el of Array.from(body.querySelectorAll("fill-box"))) $el.addEventListener("click", changeColor);
   for (const $el of Array.from(body.querySelectorAll("input.continentName"))) $el.addEventListener("input", changeName);

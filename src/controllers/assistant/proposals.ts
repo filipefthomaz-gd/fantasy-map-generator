@@ -5,9 +5,9 @@ import { MapEntities } from "@/model/map-entities";
 import { Options } from "@/model/options/options-model";
 import { NameBases } from "@/model/society/names/name-bases";
 import { Events } from "@/model/story/events";
-import { Styles } from "@/model/styles/styles";
 import { HeightmapColorSchemes } from "@/renderers/heightmap/heightmap-color-schemes";
 import { type LayerId, Layers } from "@/renderers/layers";
+import { StyleWriter } from "@/renderers/style-writer";
 import type { ChangeRow, Proposal } from "@/services/assistant/chats";
 import { Dialog } from "@/ui/dialog/dialog";
 import { refreshEditors } from "@/ui/dialog/dialog-helpers";
@@ -161,7 +161,7 @@ class ProposalLifecycle {
     let zoom = false;
     for (const path of paths) {
       const effect = effectAt(path);
-      if (path.includes("attrs")) Styles.writeAttr(path);
+      if (path.includes("attrs")) StyleWriter.writeAttr(path);
       if (path.at(-1) === "scheme") HeightmapColorSchemes.ensure(getPath(styles, path) as string); // a custom gradient
       if (effect === "zoom") zoom = true;
       if (effect === "draw" && Layers.has(path[0])) layers.add(path[0]);
@@ -177,9 +177,10 @@ class ProposalLifecycle {
     const entity = ref && (MapEntities.get(ref) as { name?: string; fullName?: string } | undefined);
     if (!ref || !entity) return;
     const value = entity.name ?? "";
-    if (ref.type === "state" || ref.type === "province") {
-      const full = findEl<HTMLInputElement>(`${ref.type}FormEditorFull`);
-      if (full && findEl(`${ref.type}FormEditor`)?.dataset[ref.type] === String(ref.id))
+    if (ref.type === "state") return; // refreshEditors showed the State Editor anew
+    if (ref.type === "province") {
+      const full = findEl<HTMLInputElement>("provinceFormEditorFull");
+      if (full && findEl("provinceFormEditor")?.dataset.province === String(ref.id))
         full.value = entity.fullName ?? value;
     } else {
       const dialog = findEl(`${ref.type}Editor`);

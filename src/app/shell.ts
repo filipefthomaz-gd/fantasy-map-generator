@@ -9,7 +9,7 @@ import { ARROW_TIP_KEY } from "@/services/versioning";
 import { Dialog } from "@/ui/dialog/dialog";
 
 import { fitMapToScreen } from "@/ui/map/canvas";
-import { showDataTip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
 import { isElectron, isLocalhost } from "@/utils/environment";
 import { sentences, t } from "@/utils/i18n";
 import { ensureEl, findEl } from "@/utils/node-utils";
@@ -47,8 +47,7 @@ const SHELL_TEXT: [string, string | null, string | null][] = [
   ["#searchButton", t("Search", { context: "button" }), t("Search map and commands")],
   ["#heightmapFinalize > div", null, t("Drag to move the pane")],
   ["#finalizeHeightmap", t("Exit Customization"), t("Finalize the heightmap and exit the edit mode")],
-  ["#assistantBubble", null, t("Azgaar Assistant")],
-  ["#mapOverlay", t("Drop a map file to open"), null]
+  ["#assistantBubble", null, t("Azgaar Assistant")]
 ];
 
 function translateShell(): void {
@@ -59,10 +58,9 @@ function translateShell(): void {
     if (tip !== null) element.dataset.tip = tip;
   }
   findEl("assistantBubble")?.setAttribute("aria-label", t("Azgaar Assistant"));
-  const tooltip = findEl("tooltip");
-  // the first-visit hint stays until the options are first opened; pinned, it hides every map tip
-  if (tooltip && !localStorage.getItem(ARROW_TIP_KEY))
-    tooltip.dataset.main = t("Click the arrow button for options. Zoom in to see the map in details");
+  // the first-visit hint stays until the options are first opened
+  if (!localStorage.getItem(ARROW_TIP_KEY))
+    StatusLine.pin("firstVisit", t("Click the arrow button for options. Zoom in to see the map in details"));
   const loading = findEl("loading-text")?.firstChild;
   if (loading) loading.textContent = t("Loading").toUpperCase();
 }
@@ -82,7 +80,6 @@ function initAssistantBubble(): void {
   if (!bubble) return;
 
   bubble.addEventListener("click", () => Controllers.Assistant.toggle());
-  bubble.addEventListener("mouseover", showDataTip);
 }
 
 /**
@@ -114,12 +111,19 @@ function onChunkLoadError(): void {
 
 /** Dropping a .map or .gz anywhere on the window opens it. Pull request from @evyatron */
 function addDragToUpload(): void {
+  ensureEl("statusLine").insertAdjacentHTML(
+    "afterend",
+    /* html */ `<div
+      id="mapOverlay"
+      style="display: none; position: absolute; inset: 0; align-items: center; justify-content: center; z-index: 10; pointer-events: none; text-align: center; background: rgba(0, 0, 0, 0.5); font-size: 2.4em; color: #fff5da; text-shadow: 0px 1px 4px #4c3a35"
+    >${t("Drop a map file to open")}</div>`
+  );
   const overlay = () => ensureEl("mapOverlay");
 
   document.addEventListener("dragover", event => {
     event.stopPropagation();
     event.preventDefault();
-    overlay().style.display = null as unknown as string;
+    overlay().style.display = "flex";
   });
 
   document.addEventListener("dragleave", () => {
@@ -145,7 +149,7 @@ function addDragToUpload(): void {
       });
     }
 
-    mapOverlay.style.display = null as unknown as string;
+    mapOverlay.style.display = "flex";
     mapOverlay.innerHTML = `${t("Uploading")}<span>.</span><span>.</span><span>.</span>`;
     Dialog.closeAll();
     Services.Load.uploadMap(file, () => {

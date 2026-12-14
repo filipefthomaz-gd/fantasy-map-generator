@@ -3,9 +3,10 @@ import { drag, select } from "d3";
 import { Controllers } from "@/controllers";
 import type { LabelType } from "@/model/annotations/labels-generator";
 import { dragLegendBox, legendBoxFromEvent } from "@/renderers/draw-legend";
+import { Layers } from "@/renderers/layers";
 import { LegendBoxes } from "@/renderers/legend-boxes";
 import type { Deal } from "@/types/economy";
-import { tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
 import { debounce } from "@/utils/common-utils";
 import { sentences, t } from "@/utils/i18n";
 import { findEl } from "@/utils/node-utils";
@@ -24,13 +25,17 @@ export function applyDefaultViewboxEvents(): void {
     .on("contextmenu", onContextMenu)
     .on("touchmove mousemove", onMouseMove);
 
-  select<SVGGElement, unknown>("#legend")
-    .on("mousemove", () => tip(sentences(t("Drag to change the position"), t("Click to hide the legend box"))))
+  select(Layers.get("legend").getEl())
+    .on("pointerover", () =>
+      StatusLine.readout(sentences(t("Drag to change the position"), t("Click to hide the legend box")))
+    )
+    .on("pointerout", () => StatusLine.readout(""))
     .on("click", hideLegendBox)
     .call(drag<SVGGElement, unknown>().on("start", dragLegendBox));
 
-  select<SVGGElement, unknown>("#scaleBar")
-    .on("mousemove", () => tip(t("Units Editor")))
+  select(Layers.get("scaleBar").find())
+    .on("pointerover", () => StatusLine.readout(t("Units Editor")))
+    .on("pointerout", () => StatusLine.readout(""))
     .on("click", () => Controllers.UnitsEditor.open());
 }
 
@@ -40,12 +45,12 @@ function hideLegendBox(event: MouseEvent): void {
   if (name) LegendBoxes.hide(name);
 }
 
-// map group id -> editor to open. The click target is resolved by walking up its ancestors
+// layer id, or a declared child group's name -> editor to open. The click target is resolved by walking up its ancestors
 type Opener = (target: SVGElement, parent: SVGElement) => void;
 
 const PARENT_EDITORS: Record<string, Opener> = {
   ice: target => Controllers.IceEditor.open(target),
-  terrain: target => Controllers.ReliefEditor.open(target),
+  relief: target => Controllers.ReliefEditor.open(target),
   goodsCells: () => Controllers.GoodsEditor.open(),
   goodsTraffic: () => Controllers.GoodsEditor.open()
 };
@@ -56,11 +61,11 @@ const GRAND_EDITORS: Record<string, Opener> = {
   rivers: target => Controllers.RiverEditor.open(target.id),
   journeys: (_target, parent) => Controllers.JourneyEditor.open(Number(parent.id.replace("journey", ""))),
   markers: target => Controllers.MarkersEditor.open(undefined, target),
-  ruler: () => Controllers.MeasurersEditor.open(),
+  rulers: () => Controllers.MeasurersEditor.open(),
   goodsIcons: () => Controllers.GoodsEditor.open(),
   goodsBurgs: (_target, parent) => Controllers.BurgEconomyOverview.open(Number(parent.dataset.id)),
   lakes: target => Controllers.LakesEditor.open(target),
-  tradeAnimation: (_target, parent) => Controllers.TradeDetails.open(select<SVGElement, Deal>(parent).datum()),
+  trade: (_target, parent) => Controllers.TradeDetails.open(select<SVGElement, Deal>(parent).datum()),
   markets: (target, parent) => {
     if (target.classList.contains("pin")) Controllers.MarketOverview.open(Number(parent.dataset.id));
   }
@@ -69,9 +74,17 @@ const GRAND_EDITORS: Record<string, Opener> = {
 const GREAT_EDITORS: Record<string, Opener> = {
   burgIcons: target => Controllers.BurgEditor.open(Number(target.dataset.id)),
   markers: target => Controllers.MarkersEditor.open(undefined, target),
-  ruler: () => Controllers.MeasurersEditor.open(),
-  armies: (_target, parent) => Controllers.RegimentEditor.open(`#${parent.id}`)
+  rulers: () => Controllers.MeasurersEditor.open()
 };
+
+/** A layer group's id, or the name of a child group the layer declares; user-named groups have no key */
+function groupKey(element: SVGElement): string {
+  if (element.dataset.layer) return element.dataset.layer;
+  const layer = element.parentElement?.dataset.layer;
+  const name = element.dataset.group;
+  const isDeclared = layer && Layers.has(layer) && Layers.get(layer).children.some(child => child.id === name);
+  return isDeclared && name ? name : "";
+}
 
 /** Open the editor for a map element, as a click on it does; false when it has none */
 export function openEditor(element: Element): boolean {
@@ -82,20 +95,25 @@ export function openEditor(element: Element): boolean {
   const ancestor = great?.parentElement as SVGElement | null;
   if (!parent || !grand || !great || !ancestor) return false;
 
-  const label = target.closest<SVGTextElement>("#labels text[data-label-type]");
+  const label = target.closest<SVGTextElement>("[data-layer=labels] text[data-label-type]");
   if (label) {
     const id = Number(label.dataset.id);
     const type = label.dataset.labelType as LabelType;
-    if (type === "burg") {
-      const burgEditor = findEl("burgEditor");
-      const isBurgEditorOpen = burgEditor?.dataset.burgId === String(id);
-      if (isBurgEditorOpen) Controllers.LabelsEditor.open(type, id);
-      else Controllers.BurgEditor.open(id);
-    } else Controllers.LabelsEditor.open(type, id);
+    // a burg's or a state's label opens its editor; a second click, the label's
+    const isEditorOpen = findEl(`${type}Editor`)?.dataset.entity === `${type}:${id}`;
+    if (type === "burg" && !isEditorOpen) Controllers.BurgEditor.open(id);
+    else if (type === "state" && !isEditorOpen) Controllers.StateEditor.open(id);
+    else Controllers.LabelsEditor.open(type, id);
     return true;
   }
 
-  const open = PARENT_EDITORS[parent.id] || GRAND_EDITORS[grand.id] || GREAT_EDITORS[great.id];
+  const regiment = target.closest("[data-layer=military] > g > g");
+  if (regiment) {
+    Controllers.RegimentEditor.open(`#${regiment.id}`);
+    return true;
+  }
+
+  const open = PARENT_EDITORS[groupKey(parent)] || GRAND_EDITORS[groupKey(grand)] || GREAT_EDITORS[groupKey(great)];
   open?.(target, parent);
   return Boolean(open);
 }

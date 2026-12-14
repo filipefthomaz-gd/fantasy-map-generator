@@ -1,10 +1,15 @@
-import { max, mean, median, sum } from "d3";
+import { mean, sum } from "d3";
 import { Pack } from "@/model/graph/pack-generator";
-import type { Burg } from "@/model/political/burgs-generator";
+import { MIN_FLUX_TO_FORM_RIVER } from "@/model/physical/river-generator";
+import { type Burg, Burgs } from "@/model/political/burgs-generator";
 import { Development } from "@/model/society/development-generator";
 import { isWater } from "@/utils/height-utils";
-import { normalize, rn } from "@/utils/number-utils";
-import { gauss } from "@/utils/probability-utils";
+import { rn } from "@/utils/number-utils";
+
+const RIVER_SCORE = 25; // suitability bonus of the smallest river
+const GOOD_SCORE = 4; // suitability bonus per doubling of a deposit's value
+const MAX_GOOD_SCORE = 20; // a deposit attracts no more than this however valuable
+const MIN_GOOD_LAND = 0.25; // share of the deposit bonus on the least habitable land
 
 // suitability bonus (or penalty) for a coastal cell, by what it is coastal to
 const COAST_SCORES: Record<string, number> = {
@@ -26,19 +31,18 @@ class PopulationModule {
     cells.s = new Int16Array(cells.i.length); // cell suitability array
     cells.pop = new Float32Array(cells.i.length); // cell population array
 
-    const meanFlux = median(cells.fl.filter(f => f)) || 0;
-    const maxFlux = max(cells.fl)! + max(cells.conf)!; // to normalize flux
     const meanArea = mean(cells.area)!; // to adjust population by cell area
-    const goodValues: number[] = [];
-    for (const { i, value } of options.map.goods) goodValues[i] = value;
-    const getGoodValue = (i: number) => (cells.good?.[i] ? (goodValues[cells.good[i]] ?? 0) : 0);
+    const goodScores: number[] = [];
+    for (const { i, value } of options.map.goods)
+      goodScores[i] = Math.min(GOOD_SCORE * Math.log2(1 + Math.max(value, 0)), MAX_GOOD_SCORE);
+    const getGoodScore = (i: number) => (cells.good?.[i] ? (goodScores[cells.good[i]] ?? 0) : 0);
 
     for (const i of cells.i) {
       if (isWater(i, pack)) continue; // no population in water
       let score = biomes[cells.biome[i]].habitability; // base suitability derived from biome habitability
       if (!score) continue; // uninhabitable biomes has 0 suitability
 
-      if (meanFlux) score += normalize(cells.fl[i] + cells.conf[i], meanFlux, maxFlux) * 250; // big rivers and confluences are valued
+      if (cells.r[i]) score += RIVER_SCORE + Math.log2(1 + (cells.fl[i] + cells.conf[i]) / MIN_FLUX_TO_FORM_RIVER) * 12; // every river is valued, big ones and confluences more
       score -= (cells.h[i] - 50) / 5; // low elevation is valued, high is not;
 
       if (cells.t[i] === 1) {
@@ -54,11 +58,11 @@ class PopulationModule {
 
       cells.s[i] = score / 5; // general population rate
 
-      // add bonus for goods around
+      // add bonus for goods around, less on poor land
       if (cells.good && (cells.good[i] || cells.c[i].some(c => cells.good[c]))) {
-        const cellGood = getGoodValue(i);
-        const neighborGoods = mean(cells.c[i].map(c => getGoodValue(c)))!;
-        cells.s[i] += (cellGood ? cellGood + 10 : 0) + neighborGoods;
+        const goods = getGoodScore(i) + mean(cells.c[i].map(c => getGoodScore(c)))!;
+        const land = MIN_GOOD_LAND + (1 - MIN_GOOD_LAND) * Math.min(biomes[cells.biome[i]].habitability / 100, 1);
+        cells.s[i] += goods * land;
       }
 
       // cell rural population is suitability adjusted by cell area
@@ -72,15 +76,7 @@ class PopulationModule {
     this.rankCells();
     Development.resettle(wasPeopled);
 
-    pack.burgs.forEach(burg => {
-      if (!burg.i || burg.removed || burg.lock) return;
-      const cellId = burg.cell;
-
-      burg.population = rn(Math.max(pack.cells.s[cellId] / 8 + burg.i / 1000 + (cellId % 100) / 1000, 0.1), 3);
-      if (burg.capital) burg.population *= 1.3;
-      if (burg.port) burg.population *= 1.3;
-      burg.population = rn(burg.population * gauss(2, 3, 0.6, 20, 3), 3);
-    });
+    for (const burg of pack.burgs) if (burg.i && !burg.removed && !burg.lock) Burgs.definePopulation(burg);
   }
 
   /** Land cells passing a test */

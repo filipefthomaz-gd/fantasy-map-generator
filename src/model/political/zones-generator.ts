@@ -20,6 +20,7 @@ export interface Zone {
   cells: number[];
   color: string;
   hidden?: boolean;
+  impassable?: boolean; // routes do not cross its cells
   note?: string;
   tags?: string[];
 }
@@ -71,6 +72,13 @@ class ZonesModule {
     const zone = this.living(zoneId);
     if (hidden) zone.hidden = true;
     else delete zone.hidden;
+  }
+
+  /** Mark a zone as impassable for routes, or passable again */
+  setImpassable(zoneId: number, impassable: boolean): void {
+    const zone = this.living(zoneId);
+    if (impassable) zone.impassable = true;
+    else delete zone.impassable;
   }
 
   /** Add a zone over a list of cell ids; returns its id */
@@ -242,7 +250,8 @@ class ZonesModule {
 
     const cellsArray: number[] = [];
     const queue: number[] = [];
-    const borderCellId = cells.i.find(i => inside(i) && atBorder(i));
+    const borderCells = cells.i.filter(i => inside(i) && atBorder(i));
+    const borderCellId = borderCells.length ? ra(borderCells) : undefined; // anywhere on the border, not its first cell
     // away from the neighbor, it rises around the province's capital, or anywhere when that lies outside it
     const capital = risen?.burg?.cell;
     const start =
@@ -324,7 +333,7 @@ class ZonesModule {
         cells.c[i].some(c => cells.religion[c] === religion.i)
     );
     const startCell = ra(targetBorderCells);
-    if (!startCell) return;
+    if (startCell === undefined) return;
 
     const targetReligionId = cells.religion[startCell];
     const proselytismCells: number[] = [];
@@ -652,11 +661,11 @@ class ZonesModule {
   private addEruption(usedCells: Uint8Array) {
     const { cells, markers } = pack;
 
-    const volcanoe = markers.find(m => m.type === "volcanoes" && !usedCells[m.cell]);
+    const volcanoe = ra(markers.filter(m => m.type === "volcanoes" && !usedCells[m.cell]));
     if (!volcanoe) return;
     usedCells[volcanoe.cell] = 1;
 
-    if (volcanoe.note) volcanoe.note = volcanoe.note.replace("Active volcano", "Erupting volcano");
+    if (volcanoe.note) volcanoe.note = volcanoe.note.replace(/^(Dormant|Active) volcano/, "Erupting volcano");
     const name = volcanoe.name ? `${volcanoe.name.replace(" Volcano", "")} Eruption` : "Volcano Eruption";
 
     const cellsArray: number[] = [];

@@ -15,9 +15,9 @@ import { getReliefIcon, redrawRelief } from "@/renderers/draw-relief-icons";
 import { Layers } from "@/renderers/layers";
 import { moveCircle, removeCircle } from "@/renderers/overlays/brush-circle";
 import { Dialog } from "@/ui/dialog/dialog";
-
 import { applyDefaultViewboxEvents } from "@/ui/map/viewbox-events";
-import { clearMainTip, showMainTip, tip } from "@/ui/tooltips";
+import { StatusLine } from "@/ui/status-line";
+import { toast } from "@/ui/toasts";
 import { createBrushStroke } from "@/utils/brush-utils";
 import { t } from "@/utils/i18n";
 import { ensureEl, getPointer } from "@/utils/node-utils";
@@ -66,7 +66,7 @@ function open(element: SVGElement): void {
   Layers.show("relief");
 
   selectedIcon = getIconData(element);
-  select<SVGGElement, unknown>("#terrain")
+  select(Layers.get("relief").getEl())
     .call(drag<SVGGElement, unknown>().on("start", dragReliefIcon))
     .classed("draggable", true);
 
@@ -106,6 +106,35 @@ function renderDialog(): void {
       <input id="relief${name}Number" type="number" min="${min}" value="${value}" />
     </div>`;
   const html = /* html */ `<div id="reliefEditor" class="dialog">
+    <style>
+      #reliefEditor { display: flex; flex-direction: column; gap: 4px; }
+      #reliefEditor > div { width: auto; }
+      #reliefEditor [hidden] { display: none !important; }
+      #reliefEditor .reliefRow { display: flex; align-items: center; gap: 4px; }
+      #reliefEditor .reliefEditorLabel { flex: none; width: 4em; font-style: italic; }
+      #reliefEditor .reliefRow input[type="range"] { flex: 1; min-width: 0; }
+      #reliefEditor .reliefRow input[type="number"] { flex: none; width: 4em; }
+      #reliefEditor .reliefSet { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
+      #reliefEditor .reliefSet .reliefEditorLabel { width: auto; }
+      #reliefEditorSet { min-width: 0; }
+      #reliefIconsDiv { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 3px; }
+      #reliefSetIcons { display: contents; }
+      #reliefIconsSeletionAny { text-anchor: middle; dominant-baseline: central; font-size: 12px; }
+      #reliefBottom { margin: 6px 0 0 6px; }
+      #reliefIconsDiv svg {
+        box-sizing: border-box;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+        padding: 3px;
+        background-color: #e7e6e4;
+        border: 1px solid #a9a9a9;
+        border-radius: 2px;
+        cursor: pointer;
+      }
+      #reliefIconsDiv svg:hover { border-color: #5c5c5c; background-color: #eef6fb; }
+      #reliefIconsDiv svg.pressed { border-color: #b3352c; background-color: #f2f2f2; }
+    </style>
     <div id="reliefTools" class="reliefRow">
       <div class="reliefEditorLabel">${t("Mode")}:</div>
       <button id="reliefIndividual" data-tip="${t("Edit individual selected icon")}" class="icon-info pressed"></button>
@@ -223,7 +252,7 @@ function enterIndividualMode(): void {
   removeCircle();
   updateReliefSizeInput();
   applyDefaultViewboxEvents();
-  clearMainTip();
+  StatusLine.unpin("reliefBrush");
 }
 
 function enterBulkAddMode(): void {
@@ -248,13 +277,12 @@ function enterBulkAddMode(): void {
     .style("cursor", "crosshair")
     .call(drag<SVGElement, unknown>().on("start", dragToAdd))
     .on("touchmove mousemove", moveBrush);
-  tip(t("Drag to place relief icons within radius"), true);
+  StatusLine.pin("reliefBrush", t("Drag to place relief icons within radius"));
 }
 
 type BrushDrag = D3DragEvent<SVGElement, unknown, unknown>;
 
 function moveBrush(this: SVGElement, event: Event): void {
-  showMainTip();
   const point = getPointer(event, this);
   const radius = +ensureEl<HTMLInputElement>("reliefRadiusNumber").value;
   moveCircle(point[0], point[1], radius);
@@ -264,7 +292,7 @@ function dragToAdd(this: SVGElement, event: BrushDrag): void {
   const pressed = ensureEl("reliefIconsDiv").querySelector<SVGElement>("svg.pressed");
   const icon = pressed && pickedRef(pressed);
   if (!icon) {
-    tip(t("Select icon"), false, "error");
+    toast(t("Select icon"), "error");
     return;
   }
   const r = +ensureEl<HTMLInputElement>("reliefRadiusNumber").value;
@@ -319,13 +347,13 @@ function enterBulkRemoveMode(): void {
     .style("cursor", "crosshair")
     .call(drag<SVGElement, unknown>().on("start", dragToRemove))
     .on("touchmove mousemove", moveBrush);
-  tip(t("Drag to remove relief icons in radius"), true);
+  StatusLine.pin("reliefBrush", t("Drag to remove relief icons in radius"));
 }
 
 function dragToRemove(this: SVGElement, event: BrushDrag): void {
   const pressed = ensureEl("reliefIconsDiv").querySelector<SVGElement>("svg.pressed");
   if (!pressed) {
-    tip(t("Select icon"), false, "error");
+    toast(t("Select icon"), "error");
     return;
   }
 
@@ -418,7 +446,7 @@ function changeIcon(this: SVGElement): void {
 }
 
 function pickAnyIcon(): void {
-  if (!selectedIcon) return void tip(t("Please select a relief icon on the map"), false, "error");
+  if (!selectedIcon) return void toast(t("Please select a relief icon on the map"), "error");
   const original = selectedIcon;
   Controllers.IconPicker.open({
     current: "icon" in original ? original.icon : "",
@@ -503,11 +531,11 @@ function getIconData(element?: Element): ReliefIcon | null {
 function closeReliefEditor(): void {
   previewRequest++;
   const wasUsingBrush = !ensureEl("reliefIndividual").classList.contains("pressed");
-  select<SVGGElement, unknown>("#terrain").on(".drag", null).classed("draggable", false);
+  select(Layers.get("relief").find()).on(".drag", null).classed("draggable", false);
   selectedIcon = null;
   removeCircle();
   if (wasUsingBrush) applyDefaultViewboxEvents();
-  clearMainTip();
+  StatusLine.unpin("reliefBrush");
   Dialog.destroy("reliefEditor");
 }
 
