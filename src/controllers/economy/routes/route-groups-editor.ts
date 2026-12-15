@@ -49,6 +49,19 @@ function onBodyClick(ev: Event): void {
   const group = target.closest<HTMLElement>(".states")?.dataset.id;
   if (target.classList.contains("editStyle") && group) void Controllers.StyleEditor.open("routes", group);
   else if (target.classList.contains("removeGroup") && group) removeGroup(group);
+  else if (target.classList.contains("toggleGroupVisibility") && group) toggleGroupVisibility(group);
+}
+
+// kept in the style store so it survives redraws, saves and loads
+function toggleGroupVisibility(group: string): void {
+  const attrs = styles.routes.groups[group]?.attrs;
+  if (!attrs) return;
+  const hide = attrs.display !== "none";
+  attrs.display = hide ? "none" : null;
+  const el = document.querySelector<SVGGElement>(`#routes > g[data-group="${group}"]`);
+  if (hide) el?.setAttribute("display", "none");
+  else el?.removeAttribute("display");
+  addLines();
 }
 
 function addLines(): void {
@@ -56,9 +69,11 @@ function addLines(): void {
 
   const lines = Object.keys(styles.routes.groups).map(group => {
     const count = pack.routes.filter((route: Route) => route.group === group).length;
+    const hidden = styles.routes.groups[group].attrs.display === "none";
     return /* html */ `<div data-id="${group}" class="states" style="display: flex; justify-content: space-between;">
-          <span>${group} (${count})</span>
+          <span style="opacity: ${hidden ? 0.4 : 1}">${group} (${count})</span>
           <div style="width: auto; display: flex; gap: 0.4em;">
+            <span data-tip="${t("Toggle visibility")}" class="toggleGroupVisibility ${hidden ? "icon-eye-off" : "icon-eye"} pointer" style="font-size: smaller;"></span>
             <span data-tip="${t("Edit style")}" class="editStyle icon-brush pointer" style="font-size: smaller;"></span>
             <span data-tip="${t("Remove")}" class="removeGroup icon-trash pointer"></span>
           </div>

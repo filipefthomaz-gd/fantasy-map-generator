@@ -375,6 +375,13 @@ describe("per-attribute repair", () => {
     expect(parsed.provinces).toEqual(Styles.defaults.provinces);
   });
 
+  test("a route group hidden from the route groups editor keeps display none through parse", () => {
+    const doc = structuredClone(Styles.defaults) as any;
+    doc.routes.groups.airways.attrs.display = "none";
+    expect(Styles.parse(doc).routes.groups.airways.attrs.display).toBe("none");
+    expect(Styles.parse(structuredClone(Styles.defaults)).routes.groups.airways.attrs.display).toBeUndefined();
+  });
+
   test("an invalid value inside a custom group repairs alone — the group and its layer survive", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const doc = structuredClone(Styles.defaults) as any;

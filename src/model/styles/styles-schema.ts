@@ -918,7 +918,16 @@ export const stylesSchema = z.strictObject({
   routes: z.strictObject({
     groups: z.record(
       z.string(),
-      z.strictObject({ attrs: z.strictObject({ opacity, ...strokeGroup, filter, mask: clip }) })
+      // display: "none" hides the group (the eye in the route groups editor)
+      z.strictObject({
+        attrs: z.strictObject({
+          opacity,
+          ...strokeGroup,
+          filter,
+          mask: clip,
+          display: hidden(z.literal("none").nullable().optional())
+        })
+      })
     )
   }),
   rulers: z.strictObject({
