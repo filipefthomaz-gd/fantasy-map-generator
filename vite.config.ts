@@ -116,6 +116,9 @@ export default ({ mode }: { mode: string }) => ({
       }
     }
   },
+  server: {
+    open: false
+  },
   publicDir: "../public",
   resolve: {
     alias: {
