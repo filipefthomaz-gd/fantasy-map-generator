@@ -1,10 +1,10 @@
+import { Climate } from "@/model/physical/climate/climate";
 import type { Layer } from "@/renderers/layer";
 import { log } from "@/utils/logger";
 
-/** Climate overlay: ITCZ and wind-zone boundaries, prevailing wind arrows and Ekman-deflected ocean currents */
+/** Climate overlay: ITCZ and wind-zone boundaries over the mean winds and currents of the year */
 export function drawClimate(layer: Layer): void {
   const { latN, latT, latS } = options.map.geography.coordinates;
-  const { winds } = options.map.climate;
   const { width: graphWidth, height: graphHeight } = options.map.graph;
   if (!latT) return;
   log.time("drawClimate");
@@ -17,9 +17,8 @@ export function drawClimate(layer: Layer): void {
   function bandInfo(lat: number) {
     const absLat = Math.abs(lat);
     const tier = Math.min((Math.abs(lat - 89) / 30) | 0, 5);
-    const angle = winds[tier];
     const color = absLat > 60 ? WIND_COLOR.polar : absLat > 30 ? WIND_COLOR.westerlies : WIND_COLOR.trades;
-    return { tier, angle, color };
+    return { tier, color };
   }
 
   const parts: string[] = [];
@@ -48,12 +47,13 @@ export function drawClimate(layer: Layer): void {
   const labeledTiers = new Set<number>();
   for (let y = WIND_SPACING / 2; y < graphHeight; y += WIND_SPACING) {
     const lat = latN - (y / graphHeight) * latT;
-    const { angle, color, tier } = bandInfo(lat);
-    const svgAngle = angle - 90;
+    const { color, tier } = bandInfo(lat);
 
     for (let x = WIND_SPACING / 2; x < graphWidth; x += WIND_SPACING) {
+      const { direction } = Climate.getWind(x, y, null);
+      if (direction === null) continue; // from everywhere
       parts.push(
-        `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${svgAngle})" pointer-events="none">` +
+        `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(direction - 90).toFixed(1)})" pointer-events="none">` +
           `<line x1="-16" y1="0" x2="11" y2="0" stroke="${color}" stroke-width="1.5" opacity="0.6"/>` +
           `<polygon points="17,0 8,-3.5 8,3.5" fill="${color}" opacity="0.6"/>` +
           `</g>`
@@ -69,34 +69,22 @@ export function drawClimate(layer: Layer): void {
     }
   }
 
-  // ── Ocean current arrows on sea cells ─────────────────────────────────────
-  // Surface currents follow Ekman transport: deflected 90° from wind.
-  // Poleward flow = warm (red-orange), equatorward flow = cold (blue).
+  // ── Ocean current arrows on sea cells: red-orange carries warm water, blue cold ──
   const seaCells = Array.from(pack.cells.i as ArrayLike<number>).filter(i => pack.cells.h[i] < 20);
   const skip = Math.max(1, Math.ceil(seaCells.length / 350));
 
-  seaCells
-    .filter((_, idx) => idx % skip === 0)
-    .forEach(i => {
-      const [x, y] = pack.cells.p[i];
-      const lat = latN - (y / graphHeight) * latT;
-      const { angle } = bandInfo(lat);
-
-      const deflection = lat >= 0 ? 90 : -90; // Coriolis: right in N, left in S
-      const ca = (angle + deflection + 360) % 360;
-      const svgAngle = ca - 90;
-
-      const goingNorth = ca < 90 || ca > 270;
-      const isWarm = lat >= 0 ? goingNorth : !goingNorth;
-      const color = isWarm ? "#d04020" : "#2060b0";
-
-      parts.push(
-        `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${svgAngle})" pointer-events="none">` +
-          `<line x1="-10" y1="0" x2="7" y2="0" stroke="${color}" stroke-width="1.2" opacity="0.5"/>` +
-          `<polygon points="11,0 5,-2.5 5,2.5" fill="${color}" opacity="0.5"/>` +
-          `</g>`
-      );
-    });
+  for (let n = 0; n < seaCells.length; n += skip) {
+    const [x, y] = pack.cells.p[seaCells[n]];
+    const current = Climate.getCurrent(x, y);
+    if (!current) continue; // still water
+    const color = current.warmth > 0 ? "#d04020" : "#2060b0";
+    parts.push(
+      `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${(current.direction - 90).toFixed(1)})" pointer-events="none">` +
+        `<line x1="-10" y1="0" x2="7" y2="0" stroke="${color}" stroke-width="1.2" opacity="0.5"/>` +
+        `<polygon points="11,0 5,-2.5 5,2.5" fill="${color}" opacity="0.5"/>` +
+        `</g>`
+    );
+  }
 
   layer.getEl().innerHTML = parts.join("");
 

@@ -10,10 +10,12 @@ import { drawContinents } from "@/renderers/draw-continents";
 import { drawCoordinates } from "@/renderers/draw-coordinates";
 import { drawCultures } from "@/renderers/draw-cultures";
 import { drawEmblems, removeEmblems } from "@/renderers/draw-emblems";
+import { drawFlow, removeFlow } from "@/renderers/draw-flows";
 import { drawGoods, removeGoods } from "@/renderers/draw-goods";
 import { drawGrid } from "@/renderers/draw-grid";
 import { drawIce } from "@/renderers/draw-ice";
 import { drawJourneys } from "@/renderers/draw-journeys";
+import { drawKoppen, removeKoppen } from "@/renderers/draw-koppen";
 import { drawLakes } from "@/renderers/draw-lakes";
 import { drawLandmass } from "@/renderers/draw-landmass";
 import { redrawLegend } from "@/renderers/draw-legend";
@@ -264,6 +266,8 @@ export class LayersRegistry<Id extends string = string> {
   }
 }
 
+const FLOW_ATTRS = { fill: "none", "pointer-events": "none", "stroke-linecap": "round", "stroke-linejoin": "round" };
+
 // this order is the z-order, the init order and the draw order
 const mapLayers = [
   new Layer({
@@ -290,6 +294,15 @@ const mapLayers = [
     parent: "viewbox",
     keepContent: true,
     draw: drawLakes
+  }),
+  new Layer({
+    id: "koppen",
+    parent: "viewbox",
+    draw: layer => {
+      drawKoppen(layer);
+      LegendBoxes.refreshKoppen();
+    },
+    erase: removeKoppen
   }),
   new Layer({ id: "biomes", parent: "viewbox", draw: drawBiomes }),
   new Layer({ id: "resources", parent: "viewbox", draw: drawResources }),
@@ -342,7 +355,6 @@ const mapLayers = [
     draw: drawRoutes,
     erase: removeRoutes
   }),
-  new Layer({ id: "temperature", parent: "viewbox", draw: drawTemperature }),
   new Layer({
     id: "coastline",
     parent: "viewbox",
@@ -373,8 +385,11 @@ const mapLayers = [
     draw: () => TradeAnimation.start(),
     erase: () => TradeAnimation.stop()
   }),
+  new Layer({ id: "temperature", parent: "viewbox", draw: drawTemperature }),
   new Layer({ id: "precipitation", parent: "viewbox", draw: drawPrecipitation }),
   new Layer({ id: "climate", parent: "viewbox", draw: drawClimate }),
+  new Layer({ id: "winds", parent: "viewbox", attrs: FLOW_ATTRS, draw: drawFlow, erase: removeFlow }),
+  new Layer({ id: "currents", parent: "viewbox", attrs: FLOW_ATTRS, draw: drawFlow, erase: removeFlow }),
   new Layer({
     id: "population",
     parent: "viewbox",

@@ -86,7 +86,7 @@ function buildCellDensity(
 
   for (const i of cells.i) {
     if (cells.h[i] < 20) continue;
-    if (!pack.biomes[cells.biome[i]]?.habitability) continue;
+    if (!options.map.biomes[cells.biome[i]]?.habitability) continue;
     density[i] = cells.pop[i];
   }
 

@@ -485,7 +485,7 @@ function enterHeightmapEditMode(mode: string, tool?: string): void {
     filterState.cellType = "land";
   } else if (mode === "risk") {
     riskBaseHeights = grid.cells.h.slice();
-    select<SVGElement, unknown>("#deftemp").selectAll("#land, #water").selectAll("path").remove();
+    select<SVGElement, unknown>("#deftemp").selectAll("#land, #water, #sea").selectAll("path").remove();
     select<SVGElement, unknown>("#deftemp").select("#featurePaths").selectAll("path").remove();
     for (const [layer, selector, child] of [
       ["coastline", "use"],
@@ -1105,7 +1105,7 @@ function placeLinearFeature(this: SVGElement, event: MouseEvent): void {
     if (changedHeights[i] === heights[i]) continue;
     if (cellTypeFilter === "land" && heights[i] < 20) continue;
     if (cellTypeFilter === "water" && heights[i] >= 20) continue;
-    heights[i] = changedHeights[i];
+    heights[i] = minmax(changedHeights[i], cellTypeFilter === "land" ? 20 : 0, cellTypeFilter === "water" ? 19 : 100);
     selection.push(i);
   }
 
@@ -1307,9 +1307,9 @@ function changeHeightForSelection(selection: number[], start: number): void {
 
 function cellTypeFilterChange(): void {
   const cellTypeFilter = ensureEl<HTMLSelectElement>("cellTypeFilter");
-  if (cellTypeFilter.value === "land" && ensureEl("heightmapEditMode").innerHTML === "keep") {
+  if (cellTypeFilter.value === "all" && ensureEl("heightmapEditMode").innerHTML === "keep") {
     toast(t("You cannot change the coastline in 'Keep' edit mode"), "error");
-    cellTypeFilter.value = "all";
+    cellTypeFilter.value = "land";
   }
   filterState.cellType = cellTypeFilter.value as typeof filterState.cellType;
   dialogState.set(dialogId, "filters", filterState);

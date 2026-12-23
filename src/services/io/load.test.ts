@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { MapUpdate } from "@/services/migrations/map-update";
 import { normalizeForkLayout } from "./load";
 
 const FORK = ["1,2,0", '[{"i":0,"name":"Ocean"}]', "0,3,0", "0,9,0"]; // resource, continents, secondary, richness
@@ -38,7 +39,7 @@ describe("normalizeForkLayout", () => {
     expect(data).toEqual(save(upstreamLines));
   });
 
-  it.each(["1.160.0", "1.162.0"])("reads fork saves of v%s after upstream's events", version => {
+  it.each(["1.160.0", "1.162.0", "1.163.2"])("reads fork saves of v%s after upstream's events", version => {
     const data = save(57, 57);
     data[31] = ""; // name bases are in the settings since v1.160
     data[56] = '[{"type":"war"}]';
@@ -55,7 +56,8 @@ describe("normalizeForkLayout", () => {
     ["1.159.0", 57],
     ["1.160.0", 57],
     ["1.161.0", 57],
-    ["1.162.0", 57]
+    ["1.162.0", 57],
+    ["1.163.2", 57]
   ])("finds no fork lines in upstream saves of v%s", (version, upstreamLines) => {
     const data = save(upstreamLines);
     expect(normalizeForkLayout(data, version)).toEqual(none);
@@ -65,11 +67,20 @@ describe("normalizeForkLayout", () => {
   it("never takes a v1.158 fork's resources for events or the other way round", () => {
     const old = save(56, 56);
     normalizeForkLayout(old, "1.158.0");
-    expect(old[56]).toBeUndefined(); // auto-update fills events in
+    expect(old[56]).toBeUndefined(); // the map update fills events in
 
     const fresh = save(57, 57);
     fresh[56] = "[]";
     expect(normalizeForkLayout(fresh, "1.160.0").resource).toBe(FORK[0]);
     expect(fresh[56]).toBe("[]");
+  });
+
+  it("leaves the map update nothing of the fork's to read as upstream records", () => {
+    const data = save(56, 56);
+    data[1] = "{}";
+    data[41] = ""; // goods are in the settings since v1.157
+    expect(normalizeForkLayout(data, "1.158.0")).toEqual(fork);
+    MapUpdate.updateRecords("1.158.0", data);
+    expect(data[56]).toBe("[]");
   });
 });

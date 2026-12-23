@@ -12,6 +12,32 @@ Check out [Dev board](https://github.com/users/Azgaar/projects/3/views/1?sumFiel
 
 Current version of the Fantasy Map Generator is the latest `master` branch. You can download it here: https://github.com/Azgaar/Fantasy-Map-Generator/archive/refs/heads/master.zip. Also see [the wiki](https://github.com/Azgaar/Fantasy-Map-Generator/wiki/Q&A#can-i-use-the-generator-offline).
 
+**[1.163.2](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.163.2) - 2026-12-21**:
+
+- Coastline Editor: choose the curve, including straight lines
+- Assistant: a reasoning model's thoughts show while it works and stay folded above its answer, kept out of the answer itself
+- Cell Details: exact X/Y, Ctrl/Cmd + click to pin a point and copy its coordinates
+- Export to JSON: Köppen climate class of land cells, monthly temperature and precipitation
+- Relief icons: much faster zoom on maps with rivers
+
+**[1.163.0](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.163.0) - 2026-12-19**:
+
+- Climate rework: winds, currents, temperature and precipitation change with the seasons
+- Climate Editor: prevailing winds, monsoons, ocean gyres and anomalies
+- World Editor replaces the World Configurator
+- Biomes follow the Köppen climate by editable rules
+- Layers: Winds and Currents, animated or as static arrows
+- Layers: Temperature redesign
+- Layer: Köppen climate classes
+- Winds: force on the Beaufort scale
+- Zones: storms, droughts, floods and other disasters strike where the climate allows
+- Style: show temperature, precipitation and winds for the year or any month
+- Style: Precipitation can be drawn as a color fill
+- Goods, military unit limits and burg groups follow Köppen classes, not biomes
+- Azgaar Assistant can change climate
+- Lore Editor: day of the year
+- Data Charts: sort grouped segments along the x-axis by value, name, or natural order
+
 **[1.162.0](https://github.com/Azgaar/Fantasy-Map-Generator/releases/tag/v1.162.0) - 2026-12-12**:
 
 - Tooltips redesign

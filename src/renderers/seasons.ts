@@ -1,5 +1,7 @@
 // Seasonal overlay: a quarter of the year shifts biome colors, ice opacity, river widths and
-// displayed temperatures. Presentation only: the generated data is never changed
+// displayed temperatures. Presentation only: the generated data is never changed.
+// Temperatures shift only while ClimateDisplay shows the year: a date or a month has the model's own season
+import { ClimateDisplay } from "@/renderers/climate-display";
 import { Layers } from "@/renderers/layers";
 import { ensureEl } from "@/utils/node-utils";
 
@@ -127,16 +129,16 @@ class SeasonsModule {
     this.applyLayers();
   }
 
-  /** grid cell temperatures adjusted to the active quarter, null when no quarter is active */
+  get label(): string {
+    return this.current?.toUpperCase() ?? "";
+  }
+
+  /** grid cell temperatures adjusted to the active quarter, null when no quarter is active or a date is shown */
   getTemps(): Int8Array | null {
+    if (ClimateDisplay.getMonth()) return null;
     // a new or regenerated map replaces grid.cells.temp: derive the seasonal temperatures again
     if (this.current && this.tempsSource !== grid.cells.temp) this.computeTemps();
     return this.temps;
-  }
-
-  /** the display temperature of a grid cell, respecting the active quarter */
-  getDisplayTemp(gridCellId: number): number {
-    return this.getTemps()?.[gridCellId] ?? grid.cells.temp[gridCellId];
   }
 
   /** biome color for the active quarter, undefined when no quarter is active */
