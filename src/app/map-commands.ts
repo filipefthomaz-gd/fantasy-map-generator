@@ -683,6 +683,12 @@ export const MAP_COMMANDS: MapCommand[] = [
     run: () => openTab("aboutTab")
   },
   {
+    id: "mercatorView",
+    name: t("View in Mercator"),
+    aliases: "projection shapes poles heightmap",
+    run: () => Controllers.MercatorView.open()
+  },
+  {
     id: "exportSvg",
     name: t("Export as SVG"),
     aliases: "download vector image",
