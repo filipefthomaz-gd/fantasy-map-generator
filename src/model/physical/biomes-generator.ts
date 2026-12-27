@@ -1,6 +1,7 @@
 import { BIOME_TYPES, type Biome, type BiomeRule, type BiomeType, getDefaultBiomes } from "@/data/biomes";
 import { KOPPEN_CODES, type KoppenClass } from "@/data/koppen";
 import { Options } from "@/model/options/options-model";
+import { ClassicClimate } from "@/model/physical/climate/classic";
 import { Koppen } from "@/model/physical/climate/koppen";
 import { requireColor } from "@/utils/color-utils";
 import { requireName } from "@/utils/validation-utils";
@@ -24,6 +25,11 @@ class BiomesGenerator {
   /** Give every cell the biome whose rules it meets; painted cells are overwritten */
   define(): void {
     if (!options.map.biomes.length) options.map.biomes = getDefaultBiomes();
+
+    if (options.map.climate?.classic) {
+      pack.cells.biome = ClassicClimate.getBiomes();
+      return;
+    }
 
     const { h: heights, g: gridReference } = pack.cells;
     const [land, water] = [this.getClaims(false), this.getClaims(true)];
@@ -181,6 +187,10 @@ class BiomesGenerator {
 
   /** the biome of a grid cell at a height: the one whose rule names the most of those the cell meets, the later of equals. Water takes a water biome, land another; a cell no rule claims the first of them */
   getId(gridCell: number, height: number, claims = this.getClaims(height < this.MIN_LAND_HEIGHT)): number {
+    if (options.map.climate?.classic) {
+      const [temp, prec] = [grid.cells.temp[gridCell], grid.cells.prec[gridCell]];
+      return ClassicClimate.getId(4 + prec, temp, height, false);
+    }
     const values = { height, temp: grid.cells.temp[gridCell], prec: grid.cells.prec[gridCell] * 100 };
     let koppen: KoppenClass | undefined;
     const meets = (rule: BiomeRule) => {

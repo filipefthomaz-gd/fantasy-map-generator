@@ -21,6 +21,7 @@ import type {
 } from "@/types/climate";
 import { minmax, rn } from "@/utils/number-utils";
 import { gauss } from "@/utils/probability-utils";
+import { ClassicClimate } from "./classic";
 import { Currents } from "./currents";
 import { Heat } from "./heat";
 import { Moisture } from "./moisture";
@@ -60,6 +61,12 @@ class ClimateModule {
 
   /** write the annual temperature and precipitation of every grid cell */
   generate(): void {
+    if (options.map.climate?.classic) {
+      const { temp, prec } = ClassicClimate.compute(grid.cells.h);
+      grid.cells.temp = temp;
+      grid.cells.prec = prec;
+      return;
+    }
     const result = this.solveHeights(grid.cells.h);
     this.keep(result);
     const { temp, prec } = this.getBaseline(result, grid.cells.h);
@@ -69,6 +76,7 @@ class ClimateModule {
 
   /** the baseline the given heights would get: the grid and the random sequence stay untouched */
   compute(heights: ArrayLike<number>, coarse = false): { temp: Int8Array; prec: Uint8Array } {
+    if (options.map.climate?.classic) return ClassicClimate.compute(heights);
     return this.getBaseline(this.solveHeights(heights, coarse), heights);
   }
 

@@ -148,6 +148,7 @@ class ClimateEditorController {
   };
 
   private draw(): void {
+    ensureEl<HTMLSelectElement>("climateModel").value = options.map.climate.classic ? "classic" : "new";
     this.fillInputs();
     this.drawViews();
     this.drawGlobeFill();
@@ -285,6 +286,11 @@ class ClimateEditorController {
           "planet",
           t("Planet"),
           `<table>
+            <tr data-tip="${t("Classic ignores monsoons, currents and anomalies, and knows the year alone")}">
+              <td></td><td>${t("Model")}</td><td colspan="3"><select id="climateModel">
+                <option value="new">${t("New")}</option><option value="classic">${t("Classic")}</option>
+              </select></td>
+            </tr>
             ${temperatures.join("")}${precipitation}
             <tr data-tip="${t("The map's latitudes")}">
               <td></td><td>${t("Map")}</td><td colspan="2" id="climateMapLatitudes"></td>
@@ -315,6 +321,7 @@ class ClimateEditorController {
     root.addEventListener("change", this.onSettingInput);
 
     ensureEl("restoreWinds").addEventListener("click", this.restoreWinds);
+    ensureEl<HTMLSelectElement>("climateModel").addEventListener("change", this.onModelChange);
     ensureEl("climateAddWind").addEventListener("click", this.addWind);
     ensureEl("climateOpenWorld").addEventListener("click", () => Controllers.WorldEditor.open());
     const windList = ensureEl("climateWindList");
@@ -352,6 +359,11 @@ class ClimateEditorController {
   };
 
   /** A field writes its value straight into `options.map` and the globe shows it while it moves; on change it is pinned for the next map and applied */
+  private readonly onModelChange = (event: Event): void => {
+    options.map.climate.classic = (event.target as HTMLSelectElement).value === "classic";
+    this.applyChange();
+  };
+
   private readonly onSettingInput = (event: Event): void => {
     const field = event.target as Field;
     const key = field.dataset?.key;

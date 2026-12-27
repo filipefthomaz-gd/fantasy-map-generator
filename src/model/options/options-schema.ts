@@ -264,7 +264,8 @@ const climate = z.strictObject({
   // the user's monsoons and loops of current, changed or added: null while all are the model's own
   monsoons: z.array(placedInput.extend({ strength: percent })).nullable(),
   gyres: z.array(placedInput).nullable(),
-  anomalies: z.array(anomaly)
+  anomalies: z.array(anomaly),
+  classic: z.boolean().optional() // the climate model from before v1.163.0
 });
 
 /** names files, state history and battle reports; the description is the author's own note */

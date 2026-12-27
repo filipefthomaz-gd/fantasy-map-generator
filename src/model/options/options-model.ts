@@ -53,6 +53,21 @@ const SAVE_DELAY = 500;
 const locale = () => (typeof navigator === "undefined" ? "" : navigator.language);
 const isImperial = () => ["en-US", "en-GB"].includes(locale());
 
+// [mean, deviation, min, max, digits]
+type Roll = [number, number, number, number, number];
+const ROLLS: Record<"equator" | "northPole" | "southPole" | "precipitation", Roll> = {
+  equator: [27, 4, 20, 35, 0],
+  northPole: [-20, 5, -40, 10, 0],
+  southPole: [-25, 5, -40, 10, 0],
+  precipitation: [170, 25, 5, 500, 0]
+};
+const CLASSIC_ROLLS: typeof ROLLS = {
+  equator: [25, 7, 20, 35, 0],
+  northPole: [-25, 7, -40, 10, 0],
+  southPole: [-15, 7, -40, 10, 0],
+  precipitation: [100, 40, 5, 500, 0]
+};
+
 class OptionsModel {
   private saveTimer = 0;
   private dbRestored = new Set<DbSection>(); // none is written before its stored copy is read, or that copy would be lost
@@ -324,19 +339,23 @@ class OptionsModel {
     this.repairSets();
 
     const { climate, units, lore } = map;
+    climate.classic = previous.climate?.classic;
     units.area.radius = previous.units?.area.radius;
+    const roll = climate.classic ? CLASSIC_ROLLS : ROLLS; // of a new map's temperatures and precipitation
     const { temperature } = climate;
 
     temperature.equator = Pins.rolls("temperatureEquator")
-      ? gauss(27, 4, 20, 35, 0)
+      ? gauss(...roll.equator)
       : Pins.valueOr("temperatureEquator", temperature.equator);
     temperature.northPole = Pins.rolls("temperatureNorthPole")
-      ? gauss(-20, 5, -40, 10, 0)
+      ? gauss(...roll.northPole)
       : Pins.valueOr("temperatureNorthPole", temperature.northPole);
     temperature.southPole = Pins.rolls("temperatureSouthPole")
-      ? gauss(-25, 5, -40, 10, 0)
+      ? gauss(...roll.southPole)
       : Pins.valueOr("temperatureSouthPole", temperature.southPole);
-    climate.precipitation = Pins.rolls("prec") ? gauss(170, 25, 5, 500) : Pins.valueOr("prec", climate.precipitation);
+    climate.precipitation = Pins.rolls("prec")
+      ? gauss(...roll.precipitation)
+      : Pins.valueOr("prec", climate.precipitation);
     units.distance.scale = Pins.rolls("distanceScale")
       ? gauss(3, 1, 1, 5)
       : Pins.valueOr("distanceScale", units.distance.scale);
