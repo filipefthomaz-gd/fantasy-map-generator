@@ -294,9 +294,6 @@ function drawDensityLayers(
     const fillColor = interpolateYlOrRd(0.08 + tFraction * 0.92);
 
     const checkedCells = new Uint8Array(n);
-    const addToChecked = (cellId: number) => {
-      checkedCells[cellId] = 1;
-    };
     const ofSameType = (cellId: number) => density[cellId] >= t;
     let path = "";
 
@@ -305,7 +302,8 @@ function drawDensityLayers(
       const startVertex = findStart(cellId, ofSameType, cells, vertices, n);
       if (startVertex === undefined) continue;
       checkedCells[cellId] = 1;
-      const chain = connectVertices({ vertices, startingVertex: startVertex, ofSameType, addToChecked });
+      const chain = connectVertices({ vertices, startingVertex: startVertex, ofSameType });
+      for (const v of chain) for (const c of vertices.c[v]) if (ofSameType(c)) checkedCells[c] = 1;
       const relaxed = chain.filter(
         (v: number, idx: number) => idx % 3 === 0 || vertices.c[v].some((c: number) => c >= n)
       );

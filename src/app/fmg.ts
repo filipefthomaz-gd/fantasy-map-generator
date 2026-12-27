@@ -92,7 +92,7 @@ import { copyMapURL } from "@/services/url-params";
 import { cleanupData, VERSION } from "@/services/versioning";
 import { Dialog } from "@/ui/dialog/dialog";
 
-import { invokeActiveZooming, resetZoom, setMapZoom, setTranslateExtent, setZoomExtent, zoomTo } from "@/ui/map/zoom";
+import { Camera } from "@/ui/map/camera";
 import { StatusLine } from "@/ui/status-line";
 import { toast } from "@/ui/toasts";
 import * as arrayUtils from "@/utils/array-utils";
@@ -231,12 +231,12 @@ const FMG = {
   toast,
   StatusLine,
   Dialog,
-  zoomTo,
-  resetZoom,
-  setMapZoom,
-  setZoomExtent,
-  setTranslateExtent,
-  invokeActiveZooming,
+  zoomTo: Camera.zoomTo.bind(Camera),
+  resetZoom: Camera.reset.bind(Camera),
+  setMapZoom: Camera.setScale.bind(Camera),
+  setZoomExtent: Camera.setScaleExtent.bind(Camera),
+  setTranslateExtent: Camera.setTranslateExtent.bind(Camera),
+  invokeActiveZooming: Camera.settle.bind(Camera),
 
   regenerateMap,
   regeneratePrompt,
@@ -253,7 +253,7 @@ const FMG = {
   copyMapURL,
   cleanupData,
 
-  // debugging aids for the devtools prompt, drawn into the #debug layer
+  // debugging aids for the devtools prompt, drawn into the #controls layer
   drawCellsValue: (data: unknown[], points = pack.cells.p) => drawCellsValue(data, points),
   drawPolygons: (data: number[]) => drawPolygons(data, grid),
   drawRouteConnections: () => drawRouteConnections(pack),

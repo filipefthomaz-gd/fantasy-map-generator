@@ -1,9 +1,11 @@
 import { axisLeft, axisTop, create, extent, max, mean, min, scaleBand, scaleLinear, sum } from "d3";
+import { KOPPEN_CLASSES, KOPPEN_CODES } from "@/data/koppen";
 import { Goods } from "@/model/economy/goods-generator";
 import { Markets } from "@/model/economy/markets-generator";
 import { Output } from "@/model/economy/output";
 import { Production } from "@/model/economy/production-generator";
 import { mapHistory } from "@/model/map-history";
+import { Koppen } from "@/model/physical/climate/koppen";
 import {
   cellArea,
   convertTemperature,
@@ -119,6 +121,13 @@ const entitiesMap: Record<string, Dimension> = {
     getName: biomeNameGetter,
     getColors: biomeColorsGetter,
     landOnly: false
+  },
+  koppen: {
+    label: t("Köppen"),
+    getId: cellId => KOPPEN_CODES.indexOf(Koppen.getClass(cellId)) + 1, // from 1, as 0 is the neutral element
+    getName: koppenNameGetter,
+    getColors: koppenColorsGetter,
+    landOnly: true
   },
   markets: {
     label: t("Market"),
@@ -444,7 +453,12 @@ function renderDialog() {
           </select>
         </label>
 
-        <label data-tip="${t("Show the charts in 1, 2, 3 or 4 columns")}" for="chartsOverview__viewColumns">
+        <label data-tip="${t("Exclude zero element from the results (id 0, e.g. the neutral state)")}" for="chartsOverview__excludeNeutral">
+          <input id="chartsOverview__excludeNeutral" type="checkbox" class="native" />
+          <span>${t("Exclude neutral")}</span>
+        </label>
+
+        <label data-tip="${t("Show the charts in 1, 2, 3 or 4 columns")}" for="chartsOverview__viewColumns" style="margin-left: auto">
           <span>${t("Columns")}</span>
           <select id="chartsOverview__viewColumns">
             <option value="1" selected>1</option>
@@ -452,11 +466,6 @@ function renderDialog() {
             <option value="3">3</option>
             <option value="4">4</option>
           </select>
-        </label>
-
-        <label data-tip="${t("Exclude zero element from the results (id 0, e.g. the neutral state)")}" for="chartsOverview__excludeNeutral">
-          <input id="chartsOverview__excludeNeutral" type="checkbox" class="native" />
-          <span>${t("Exclude neutral")}</span>
         </label>
       </div>
     </form>
@@ -494,25 +503,22 @@ function renderDialog() {
 
     #chartsOverview__form {
       display: grid;
+      gap: 0.5em;
       font-size: 1.1em;
-      margin: 0.3em 0;
+      margin: 0.3em 0 0.6em;
     }
 
-    #chartsOverview__form > div:first-child {
+    #chartsOverview__form > div {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 0.2em;
-    }
-
-    #chartsOverview__form > div:nth-child(2) {
-      display: flex;
-      align-items: center;
-      gap: 1em;
+      gap: 0.3em 0.8em;
     }
 
     #chartsOverview__form label {
       display: inline-flex;
       align-items: center;
+      gap: 0.4em;
     }
 
     #chartsOverview__charts {
@@ -536,7 +542,6 @@ function renderDialog() {
     }
 
     #chartsOverview__plotByInfo {
-      margin-left: 0.3em;
       cursor: help;
       opacity: 0.6;
     }
@@ -956,6 +961,14 @@ function biomeNameGetter(i: string | number): string {
 
 function biomeColorsGetter(): Record<string, string> {
   return Object.fromEntries(options.map.biomes.map(({ name, color }) => [name, color]));
+}
+
+function koppenNameGetter(i: string | number): string {
+  return Koppen.getLabel(KOPPEN_CODES[+i - 1]);
+}
+
+function koppenColorsGetter(): Record<string, string> {
+  return Object.fromEntries(KOPPEN_CODES.map(code => [Koppen.getLabel(code), KOPPEN_CLASSES[code].color]));
 }
 
 // markets have no default name, so fall back to the center burg's name

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { MapUpdate } from "@/services/migrations/map-update";
-import { normalizeForkLayout } from "./load";
+import { normalizeForkLayout, splitRecords } from "./load";
 
 const FORK = ["1,2,0", '[{"i":0,"name":"Ocean"}]', "0,3,0", "0,9,0"]; // resource, continents, secondary, richness
 const LEGACY_BASES = "English|5|11|ll|0|Adam,Bede,Cole/German|5|12||0|Anton,Bert,Carl";
@@ -39,7 +39,7 @@ describe("normalizeForkLayout", () => {
     expect(data).toEqual(save(upstreamLines));
   });
 
-  it.each(["1.160.0", "1.162.0", "1.163.2"])("reads fork saves of v%s after upstream's events", version => {
+  it.each(["1.160.0", "1.162.0", "1.163.2", "1.164.0"])("reads fork saves of v%s after upstream's events", version => {
     const data = save(57, 57);
     data[31] = ""; // name bases are in the settings since v1.160
     data[56] = '[{"type":"war"}]';
@@ -57,7 +57,8 @@ describe("normalizeForkLayout", () => {
     ["1.160.0", 57],
     ["1.161.0", 57],
     ["1.162.0", 57],
-    ["1.163.2", 57]
+    ["1.163.2", 57],
+    ["1.164.0", 57]
   ])("finds no fork lines in upstream saves of v%s", (version, upstreamLines) => {
     const data = save(upstreamLines);
     expect(normalizeForkLayout(data, version)).toEqual(none);
@@ -82,5 +83,21 @@ describe("normalizeForkLayout", () => {
     expect(normalizeForkLayout(data, "1.158.0")).toEqual(fork);
     MapUpdate.updateRecords("1.158.0", data);
     expect(data[56]).toBe("[]");
+  });
+});
+
+const SVG = '<svg id="map">\n<g>\n<svg id="marker1">\n</svg>\n</g>\n</svg>'; // of an old file: the markers are svgs of their own
+const recordsWith = (svg: string) => ["1.2.3|license", "{}", "", "", "[]", svg, '{"spacing":10}', "1,2", "3,4", "[]"];
+
+describe("splitRecords", () => {
+  it.each([
+    ["an old file", SVG],
+    ["a file without an svg", ""]
+  ])("reads %s whatever its line endings have become", (_file, svg) => {
+    const records = recordsWith(svg);
+    const file = records.join("\r\n");
+    expect(splitRecords(file)).toEqual(records);
+    expect(splitRecords(file.replaceAll("\r\n", "\n"))).toEqual(records);
+    expect(splitRecords(file.replace(/\r?\n/g, "\r\n"))).toEqual(records);
   });
 });
