@@ -1351,7 +1351,7 @@
       "mask": null
     },
     "options": {
-      "mode": "circles"
+      "mode": "cells"
     }
   },
   "provinces": {

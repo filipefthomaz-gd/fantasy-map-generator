@@ -901,7 +901,10 @@ export const stylesSchema = z.strictObject({
   precipitation: z.strictObject({
     attrs: z.strictObject({ opacity, fill, ...strokeGroup, filter, mask: clip }),
     options: z.strictObject({
-      mode: choice({ circles: t("Circle"), fill: t("Fill") }, { label: t("Style"), effect: "draw" })
+      mode: choice(
+        { cells: t("Cells"), circles: t("Symbols"), province: t("Province"), fill: t("Fill") },
+        { label: t("Style"), effect: "draw" }
+      )
     })
   }),
   provinces: z.strictObject({ attrs: z.strictObject({ opacity, filter }) }),
