@@ -1,5 +1,6 @@
 // Where the map sits on the globe: its share of the world and the resulting lat/lon box
 
+import { applyPlanetSize } from "@/model/units";
 import { rn } from "@/utils/number-utils";
 import { gauss, P } from "@/utils/probability-utils";
 
@@ -67,6 +68,7 @@ class CoordinatesModule {
   /** calculate the map lat/lon box from its size and position */
   calculate(): void {
     options.map.geography.coordinates = this.getBox(options.map.geography);
+    applyPlanetSize();
   }
 
   /** the lat/lon box of a size and position, in percent of the world */

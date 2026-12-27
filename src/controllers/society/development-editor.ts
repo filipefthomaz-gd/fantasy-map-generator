@@ -1,7 +1,7 @@
 import { easeSinIn, select, transition } from "d3";
 import { Controllers } from "@/controllers";
 import { Development } from "@/model/society/development-generator";
-import { getArea, getAreaUnit } from "@/model/units";
+import { cellArea, getArea, getAreaUnit } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import { LegendBoxes } from "@/renderers/legend-boxes";
 import {
@@ -188,7 +188,7 @@ export function collectDevelopmentStatistics(source: StatisticsSource = pack): D
     const era = eras[Development.getEraIndex(level)];
     land++;
     era.cells++;
-    era.area += cells.area[cell];
+    era.area += cellArea(cell, cells);
     min = Math.min(min, level);
     max = Math.max(max, level);
 

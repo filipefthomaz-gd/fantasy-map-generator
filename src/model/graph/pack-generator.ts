@@ -1,5 +1,6 @@
 // The packed graph: a second Voronoi diagram built from the grid points that actually matter for the map
 import { polygonArea, type Quadtree, quadtree } from "d3";
+import { applyPlanetSize } from "@/model/units";
 import type { Point } from "@/types/global";
 import type { PackedGraph } from "@/types/packed-graph";
 import { TYPED_ARRAY_MAX } from "@/utils/array-utils";
@@ -62,14 +63,7 @@ class PackModule {
     pack.cells.area = new Uint16Array(cells.i.length).map((_, cellId) =>
       Math.min(Math.abs(polygonArea(this.getPolygon(cellId))), TYPED_ARRAY_MAX.UINT16)
     );
-
-    // cos(latitude) per cell: the spherical area mode scales the flat cell areas by it
-    const { latN, latT } = options.map.geography.coordinates;
-    const { height } = options.map.graph;
-    pack.cells.latCosine = new Float32Array(cells.i.length).map((_, cellId) => {
-      const lat = latN - (pack.cells.p[cellId][1] / height) * latT;
-      return Math.cos((lat * Math.PI) / 180);
-    });
+    applyPlanetSize();
   }
 
   /** generate does clean pack graph so clear data where required */

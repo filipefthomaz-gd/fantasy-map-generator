@@ -11,9 +11,11 @@ import { Continents } from "@/model/physical/continents-generator";
 import { Features } from "@/model/physical/features-generator";
 import { HeightmapGenerator } from "@/model/physical/heightmap-generator";
 import { Resources } from "@/model/physical/resources-generator";
+import { States } from "@/model/political/states-generator";
 import { NameBases } from "@/model/society/names/name-bases";
 import { Journeys } from "@/model/story/journeys/journeys-generator";
 import { Styles } from "@/model/styles/styles";
+import { keepSavedScale } from "@/model/units";
 import { applyVignetteOptions } from "@/renderers/draw-vignette";
 import { zonesFilter } from "@/renderers/draw-zones";
 import { FlowAnimation } from "@/renderers/flow/flow-animation";
@@ -348,6 +350,7 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
     grid.cells.t = Int8Array.from(data[10].split(","), Number);
     grid.cells.temp = Int8Array.from(data[11].split(","), Number);
     const coastlineRepairs = MapRepair.repairCoastline();
+    keepSavedScale();
     Pack.generate();
     Features.markupPack();
     pack.features = JSON.parse(data[12]);
@@ -443,6 +446,7 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
 
     applyGraphSize();
     await Layers.loadIcons();
+    if (options.map.units.area.mode === "spherical") States.collectStatistics(); // saved areas may be flat ones
     Layers.drawAll();
     StyleWriter.writeAll();
     applyVignetteOptions(); // the vignette mask is renderer-owned; its applier shapes it from the store

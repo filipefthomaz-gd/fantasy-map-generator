@@ -4,6 +4,8 @@ import { updateGridSizeReadout } from "@/controllers/style/controls";
 import { Options } from "@/model/options/options-model";
 import { Pins } from "@/model/options/pins";
 import { Climate } from "@/model/physical/climate/climate";
+import { States } from "@/model/political/states-generator";
+import { applyPlanetSize, EARTH_RADIUS_KM } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import { LegendBoxes } from "@/renderers/legend-boxes";
 import { Dialog } from "@/ui/dialog/dialog";
@@ -45,7 +47,7 @@ const TEMPLATE = /* html */ `
       </div>
       <div data-tip="${t("Select how many distance units are in one pixel")}">
         <i data-locked="0" id="lock_distanceScale" class="icon-lock-open"></i>
-        <slider-input id="distanceScaleInput" min=".01" max="20" step=".1" value="3">
+        <slider-input id="distanceScaleInput" min=".01" max="100" step=".1" value="3">
           <label>${t("1 map pixel")}:</label>
         </slider-input>
       </div>
@@ -53,12 +55,16 @@ const TEMPLATE = /* html */ `
         <label>${t("Area unit")}:</label>
         <input id="areaUnit" type="text" value="square" />
       </div>
-      <div data-tip="Flat treats the map as a plane. Spherical scales cell areas by the cosine of their latitude, as on a globe">
+      <div data-tip="Flat treats the map as a plane. Spherical sizes it as a slice of a planet: the radius and the map size set the distance scale, and areas shrink towards the poles">
         <label>Area mode:</label>
         <select id="areaModeInput">
           <option value="flat" selected>Flat</option>
           <option value="spherical">Spherical</option>
         </select>
+      </div>
+      <div data-tip="Radius of the planet in km, used in the spherical area mode. Earth: 6371">
+        <label>Planet radius (km):</label>
+        <input id="planetRadiusInput" type="number" min="100" step="1" />
       </div>
       <div class="unitsHeader">
         <span class="icon-signal"></span>
@@ -218,6 +224,25 @@ function fillInputs(): void {
   applyOption(ensureEl("moneyUnit"), options.map.units.money.unit);
 
   for (const key of UNIT_KEYS) inputFor(key).value = String(unitValue(key));
+  fillPlanetSize();
+}
+
+/** the radius is read in the spherical mode alone, which then owns the distance scale */
+function fillPlanetSize(): void {
+  const { area, distance } = options.map.units;
+  const spherical = area.mode === "spherical";
+  const radius = ensureEl<HTMLInputElement>("planetRadiusInput");
+  radius.value = String(area.radius ?? EARTH_RADIUS_KM);
+  radius.disabled = !spherical;
+  inputFor("distanceScale").value = String(distance.scale);
+  inputFor("distanceScale").toggleAttribute("inert", spherical);
+}
+
+function resizePlanet(): void {
+  applyPlanetSize();
+  fillPlanetSize();
+  States.collectStatistics();
+  redrawDistances();
 }
 
 /**
@@ -245,7 +270,7 @@ function onUnitChange(event: Event): void {
       }
       units.distance.unit = value;
       Pins.set("distanceUnit", value);
-      redrawDistances();
+      resizePlanet();
       break;
 
     case "distanceScaleInput":
@@ -262,6 +287,13 @@ function onUnitChange(event: Event): void {
     case "areaModeInput":
       units.area.mode = value as typeof units.area.mode;
       Pins.set("areaMode", units.area.mode);
+      resizePlanet();
+      break;
+
+    case "planetRadiusInput":
+      if (!(+value > 0)) return;
+      units.area.radius = +value;
+      resizePlanet();
       break;
 
     case "heightUnit":

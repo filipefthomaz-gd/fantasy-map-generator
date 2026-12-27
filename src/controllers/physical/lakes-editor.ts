@@ -4,7 +4,7 @@ import { FEATURE_SUBTYPE_LABELS } from "@/data/id-labels";
 import { type Feature, Features, LAKE_SUBTYPES } from "@/model/physical/features-generator";
 import { Styles } from "@/model/styles/styles";
 import { Tags } from "@/model/tags";
-import { getArea, getAreaUnit, getHeight } from "@/model/units";
+import { featureArea, getArea, getAreaUnit, getHeight } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import { Dialog } from "@/ui/dialog/dialog";
 import { nameEditButton, noteButton } from "@/ui/dialog/dialog-helpers";
@@ -139,7 +139,7 @@ function updateLakeValues(): void {
   ensureEl("lakeName").textContent = l.name;
   ensureEl<HTMLSelectElement>("lakeSubtype").value = l.subtype || "freshwater";
   ensureEl<HTMLInputElement>("lakeTags").value = Tags.format(l.tags);
-  ensureEl("lakeArea").textContent = `${si(getArea(l.area))} ${getAreaUnit()}`;
+  ensureEl("lakeArea").textContent = `${si(getArea(featureArea(l)))} ${getAreaUnit()}`;
 
   const length = polygonLength(l.vertices.map(v => vertices.p[v] as [number, number]));
   ensureEl("lakeShoreLength").textContent =

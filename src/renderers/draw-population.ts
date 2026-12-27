@@ -1,4 +1,5 @@
 import { color, curveBasisClosed, interpolateYlOrRd, line, type Selection, select } from "d3";
+import { cellArea } from "@/model/units";
 import type { Layer } from "@/renderers/layer";
 import type { PackedGraph } from "@/types/packed-graph";
 import { log } from "@/utils/logger";
@@ -152,7 +153,7 @@ function buildProvinceDensities(
   for (const i of cells.i) {
     const pId = cells.province[i];
     if (!pId) continue;
-    const areaPx = cells.latCosine ? cells.area[i] * cells.latCosine[i] : cells.area[i];
+    const areaPx = cellArea(i);
     provArea[pId] += areaPx * dScale * dScale;
     provPop[pId] += cells.pop[i] * popRate;
   }

@@ -4,7 +4,7 @@ import { select, sum } from "d3";
 import { Controllers } from "@/controllers";
 import { KOPPEN_CLASSES, KOPPEN_CODES, type KoppenClass } from "@/data/koppen";
 import { Koppen } from "@/model/physical/climate/koppen";
-import { getArea, getAreaUnit } from "@/model/units";
+import { cellArea, getArea, getAreaUnit } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import { LegendBoxes } from "@/renderers/legend-boxes";
 import { Csv } from "@/services/io/csv";
@@ -164,7 +164,7 @@ class KoppenOverviewController {
       })
       .join("");
 
-    const mapArea = getArea(sum(pack.cells.area));
+    const mapArea = getArea(sum(pack.cells.i, i => cellArea(i)));
     ensureEl(`${DIALOG_ID}Classes`).textContent = t("{{shown}} of {{total}}", {
       shown: view.all.filter(row => row.cells).length,
       total: view.all.length
@@ -186,7 +186,7 @@ class KoppenOverviewController {
       if (cells.h[cellId] < SEA_LEVEL) continue;
       const row = rows[KOPPEN_CODES.indexOf(Koppen.getClass(cellId))];
       row.cells++;
-      row.area += cells.area[cellId];
+      row.area += cellArea(cellId);
       const urban = cells.burg[cellId] ? (burgs[cells.burg[cellId]].population ?? 0) * urbanization.rate : 0;
       row.population += (cells.pop[cellId] + urban) * scale;
     }

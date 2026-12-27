@@ -4,7 +4,15 @@ import { Markets } from "@/model/economy/markets-generator";
 import { Output } from "@/model/economy/output";
 import { Production } from "@/model/economy/production-generator";
 import { mapHistory } from "@/model/map-history";
-import { convertTemperature, formatPrice, getArea, getAreaUnit, getHeight, getPrecipitation } from "@/model/units";
+import {
+  cellArea,
+  convertTemperature,
+  formatPrice,
+  getArea,
+  getAreaUnit,
+  getHeight,
+  getPrecipitation
+} from "@/model/units";
 import { Csv } from "@/services/io/csv";
 import { getFileName } from "@/services/io/file-name";
 import { Dialog } from "@/ui/dialog/dialog";
@@ -159,7 +167,7 @@ const quantizationMap: Record<string, Metric> = {
   },
   area: {
     label: t("Land area"),
-    quantize: cellId => getArea(pack.cells.area[cellId]),
+    quantize: cellId => getArea(cellArea(cellId)),
     aggregate: values => rn(sum(values)),
     formatTicks: value => `${si(value)} ${getAreaUnit()}`,
     stringify: value => `${value.toLocaleString()} ${getAreaUnit()}`,

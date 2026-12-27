@@ -338,7 +338,7 @@ function biomesEditorAddLines(view: TableView<Biome>, statistics: BiomeStatistic
         statistic.urban * options.map.units.population.scale * options.map.units.population.urbanization.rate
     );
   }
-  const totalMapArea = getArea(sum(pack.cells.area));
+  const totalMapArea = getArea(sum(pack.cells.i, i => cellArea(i)));
   ensureEl("biomesFooterBiomes").innerHTML = String(land.length);
   ensureEl("biomesFooterCells").innerHTML = String(pack.cells.h.filter(h => h >= 20).length);
   const footerArea = ensureEl("biomesFooterArea");

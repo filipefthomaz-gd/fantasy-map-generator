@@ -283,7 +283,7 @@ const lore = z.strictObject({
 /** the map's scale, and the author's presentation of it. Units may be named by the user */
 const units = z.strictObject({
   distance: z.strictObject({ unit: z.string(), scale: positive }),
-  area: z.strictObject({ unit: z.string(), mode: z.enum(["flat", "spherical"]) }), // spherical scales cell areas by latitude
+  area: z.strictObject({ unit: z.string(), mode: z.enum(["flat", "spherical"]), radius: positive.optional() }), // spherical sizes the Map on a planet of that radius, km
   height: z.strictObject({ unit: z.string(), exponent: positive }),
   temperature: z.strictObject({ unit: z.string() }),
   money: z.strictObject({ unit: z.string() }),

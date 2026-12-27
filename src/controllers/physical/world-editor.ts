@@ -1,11 +1,14 @@
 // The World Editor: the Map's size and place on the globe. The climate follows them.
 // The dialog edits a draft: the Map gets it on Apply, or at once with auto-apply
+
 import { type GeoProjection, geoGraticule, geoOrthographic, geoPath } from "d3";
 import { EARTH_LAND } from "@/data/earth-land";
 import { Options } from "@/model/options/options-model";
 import { Pins } from "@/model/options/pins";
 import { Coordinates } from "@/model/physical/coordinates";
+import { States } from "@/model/political/states-generator";
 import { getKmInDistanceUnit } from "@/model/units";
+import { Layers } from "@/renderers/layers";
 import { App } from "@/ui/app-commands";
 import { Dialog } from "@/ui/dialog/dialog";
 import { checkbox } from "@/ui/elements/checkbox";
@@ -219,8 +222,10 @@ class WorldEditorController {
       Pins.set(key, this.draft[key]);
     }
     Coordinates.calculate();
+    States.collectStatistics();
     Options.save();
     App.updateWorld();
+    if (options.map.units.area.mode === "spherical") Layers.draw("scaleBar");
   };
 
   /** the Map's place on the globe, and its size in numbers */

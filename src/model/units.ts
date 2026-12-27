@@ -259,6 +259,54 @@ export function getArea(rawArea: number): number {
   return rawArea * options.map.units.distance.scale ** 2;
 }
 
+export const EARTH_RADIUS_KM = 6371;
+
+/** a saved spherical Map that names no radius takes the one its own distance scale implies */
+export function keepSavedScale(): void {
+  const { area, distance } = options.map.units;
+  if (area.mode !== "spherical" || area.radius) return;
+  const { latT } = options.map.geography.coordinates;
+  const km = distance.scale * (getKmInDistanceUnit() || 1) * options.map.graph.height;
+  area.radius = rn(km / ((latT * Math.PI) / 180));
+}
+
+/**
+ * Spherical mode: the planet's radius and the Map's share of it say how long a pixel is, north to south
+ * (the distance scale). `latCosine` then says how much narrower than that each cell is, east to west
+ */
+export function applyPlanetSize(): void {
+  const { area, distance } = options.map.units;
+  const { latN, latT, lonT } = options.map.geography.coordinates;
+  const { width, height } = options.map.graph;
+
+  if (area.mode === "spherical") {
+    const radius = area.radius ?? EARTH_RADIUS_KM;
+    const kmPerPixel = (radius * latT * Math.PI) / 180 / height;
+    distance.scale = rn(kmPerPixel / (getKmInDistanceUnit() || 1), 4);
+  }
+
+  const cells = globalThis.pack?.cells;
+  if (!cells?.p) return;
+  const aspect = lonT / width / (latT / height); // 1 unless the longitudes are cut at 360
+  cells.latCosine = Float32Array.from(
+    cells.p,
+    ([, y]) => Math.cos(((latN - (y / height) * latT) * Math.PI) / 180) * aspect
+  );
+}
+
+/** Area of a feature in map units, shrunk as its cells are */
+export function featureArea(feature: { i: number; area: number }): number {
+  if (options.map.units.area.mode !== "spherical") return feature.area;
+  let flat = 0;
+  let round = 0;
+  for (const i of pack.cells.i) {
+    if (pack.cells.f[i] !== feature.i) continue;
+    flat += pack.cells.area[i];
+    round += cellArea(i);
+  }
+  return flat ? (feature.area * round) / flat : feature.area;
+}
+
 type AreaCells = { area: ArrayLike<number>; latCosine?: ArrayLike<number> };
 
 /** Area of a packed cell in map units: scaled by cos(latitude) when the spherical area mode is on */

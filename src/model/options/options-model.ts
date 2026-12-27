@@ -324,6 +324,7 @@ class OptionsModel {
     this.repairSets();
 
     const { climate, units, lore } = map;
+    units.area.radius = previous.units?.area.radius;
     const { temperature } = climate;
 
     temperature.equator = Pins.rolls("temperatureEquator")

@@ -11,7 +11,7 @@ import {
 } from "@/model/physical/features-generator";
 import { Meanings } from "@/model/society/names/meanings";
 import { Tags } from "@/model/tags";
-import { getArea, getAreaUnit } from "@/model/units";
+import { featureArea, getArea, getAreaUnit } from "@/model/units";
 import { Layers } from "@/renderers/layers";
 import { Csv } from "@/services/io/csv";
 import { Dialog } from "@/ui/dialog/dialog";
@@ -81,7 +81,7 @@ function getName(feature: Feature) {
 
 // a feature cut by the map border continues beyond it: assume it keeps its share of the map over the whole globe
 function getCalculatedArea(feature: Feature) {
-  return feature.border ? feature.area / getGlobeCoverage() : feature.area;
+  return feature.border ? featureArea(feature) / getGlobeCoverage() : featureArea(feature);
 }
 
 const getGlobeCoverage = () => options.map.geography.mapSize / 100;
@@ -91,7 +91,7 @@ function renderAreaCell(feature: Feature, unit: string): string {
   const estimated = feature.border && getGlobeCoverage() < 1;
   if (!estimated) return `<div data-tip="${t("Feature area")}" data-col="area">${area}</div>`;
 
-  const mapArea = `${si(getArea(feature.area))} ${unit}`;
+  const mapArea = `${si(getArea(featureArea(feature)))} ${unit}`;
   const tip = t("Estimated area: the feature goes beyond the map border, its area on the map is {{area}}", {
     area: mapArea
   });
@@ -456,7 +456,7 @@ function downloadFeaturesData(): void {
       feature.group,
       Tags.format(feature.tags),
       getArea(getCalculatedArea(feature)),
-      getArea(feature.area),
+      getArea(featureArea(feature)),
       feature.border
     ]);
   Csv.download("Features", headers, rows);
