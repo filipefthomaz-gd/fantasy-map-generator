@@ -412,6 +412,7 @@ function addToolbarListeners(): void {
   ensureEl("heightmapPreview").addEventListener("click", toggleHeightmapPreview);
   ensureEl("heightmap3DView").addEventListener("click", changeViewMode);
   ensureEl("finalizeHeightmap").addEventListener("click", finalizeHeightmap);
+  ensureEl("openMercator").addEventListener("click", () => Controllers.MercatorView.open());
   for (const key of EDITOR_OPTIONS) {
     ensureEl<HTMLInputElement>(key).addEventListener("change", function () {
       Options.set(o => (o.app.heightmapEditor[key] = this.checked));
@@ -575,6 +576,7 @@ function getFriendlyHeight(h: number): string {
 
 // Exit customization mode
 async function finalizeHeightmap(): Promise<void> {
+  document.querySelector<HTMLButtonElement>("#mercatorView button")?.click();
   if (select<SVGElement, unknown>("#viewbox").select("#heights").selectAll("*").size() < 200) {
     toast(t("Insufficient land area. There should be at least 200 land cells!"), "error");
     return;
@@ -701,6 +703,7 @@ function mockHeightmap(): void {
     .attr("points", (d: number) => String(Grid.getPolygon(d)))
     .attr("id", (d: number) => `cell${d}`)
     .attr("fill", (d: number) => getColor(grid.cells.h[d]));
+  document.dispatchEvent(new Event("heightmapDrawn"));
 }
 
 // draw or update heightmap for a selection of cells
@@ -723,6 +726,7 @@ function mockHeightmapSelection(selection: number[]): void {
     }
     cell.attr("fill", getColor(grid.cells.h[i]));
   });
+  document.dispatchEvent(new Event("heightmapDrawn"));
 }
 
 function updateStatistics(): void {
@@ -2143,4 +2147,11 @@ function downloadPreview(): void {
   };
 }
 
-export const HeightmapEditor = { open, redrawDrainage };
+/** one brush dab on cells picked by another view */
+function paint(selection: number[], start: number): void {
+  const filter = ensureEl<HTMLSelectElement>("cellTypeFilter").value;
+  const wanted = selection.filter(i => filter === "all" || grid.cells.h[i] >= 20 === (filter === "land"));
+  if (wanted.length) changeHeightForSelection(wanted, start);
+}
+
+export const HeightmapEditor = { open, redrawDrainage, paint, commit: updateHeightmap };

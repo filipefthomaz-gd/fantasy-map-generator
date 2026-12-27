@@ -33,6 +33,7 @@ export const Controllers = createRegistry(
     ErasEditor: () => import("@/controllers/society/eras-editor").then(m => m.ErasEditor),
     GoodEditor: () => import("@/controllers/economy/goods/good-editor").then(m => m.GoodEditor),
     GoodsEditor: () => import("@/controllers/economy/goods/goods-editor").then(m => m.GoodsEditor),
+    MercatorView: () => import("@/controllers/physical/mercator-view").then(m => m.MercatorView),
     KoppenOverview: () => import("@/controllers/physical/climate/koppen-overview").then(m => m.KoppenOverview),
     FeaturesOverview: () => import("@/controllers/physical/features-overview").then(m => m.FeaturesOverview),
     HeightmapEditor: () => import("@/controllers/physical/heightmap-editor").then(m => m.HeightmapEditor),
