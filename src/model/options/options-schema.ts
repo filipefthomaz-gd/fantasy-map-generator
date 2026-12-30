@@ -102,7 +102,8 @@ const climate = z.strictObject({
   monsoons: z.array(placedInput.extend({ strength: percent })).nullable(),
   gyres: z.array(placedInput).nullable(),
   anomalies: z.array(anomaly),
-  classic: z.boolean().optional() // the climate model from before v1.163.0
+  classic: z.boolean().optional(), // the climate model from before v1.163.0
+  koppenBiomes: z.boolean().optional() // with the classic climate: biomes by their rules instead of the old table
 });
 
 /** names files, state history and battle reports; the description is the author's own note */

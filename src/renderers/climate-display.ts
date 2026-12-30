@@ -26,7 +26,6 @@ class ClimateDisplayView {
 
   /** the month Temperature, Precipitation and Winds show, 0 for the year */
   getMonth(): number {
-    if (options.map.climate?.classic) return 0; // it knows the year alone
     const { mode } = options.app.climate;
     if (this.preview !== null || mode === "annual") return this.preview ?? 0;
     return mode === "date" ? options.map.lore.calendar.month : mode;
@@ -42,7 +41,6 @@ class ClimateDisplayView {
 
   /** the day of the year they show: the current date, or the middle of the month; null for the year */
   getDay(): number | null {
-    if (options.map.climate?.classic) return null;
     if (this.preview === null && options.app.climate.mode === "date") return Lore.getDay();
     const month = this.getMonth();
     return month ? Dates.dayOfYear(Dates.write({ year: 0, month, day: 15 })) : null;

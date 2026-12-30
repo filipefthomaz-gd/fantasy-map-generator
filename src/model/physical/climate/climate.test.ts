@@ -236,3 +236,21 @@ it("tells what the climate owes to a placed input: nothing to one that is off", 
   expect(change.temperature[under]).toBeGreaterThan(3);
   expect(change.precipitation[under]).toBeLessThan(-200);
 });
+
+it("gives the classic model its own months, which keep its year and leave the random sequence", () => {
+  options.map.climate.classic = true;
+  vi.spyOn(Grid, "getCellsDesired").mockReturnValue(10000);
+  Object.assign(grid, { cellsX: COLS, cellsY: ROWS, sampling: "square" });
+  grid.cells.i = Uint32Array.from({ length: COLS * ROWS }, (_, cell) => cell);
+  Climate.generate();
+  const solve = vi.spyOn(Climate, "solve");
+  const random = Math.random;
+
+  const { temperature, precipitation } = Climate.getMonths(ISLAND);
+
+  expect(solve).not.toHaveBeenCalled();
+  expect(Math.random).toBe(random);
+  const year = precipitation.reduce((sum, value) => sum + value, 0);
+  expect(Math.abs(year - grid.cells.prec[ISLAND] * 100)).toBeLessThan(grid.cells.prec[ISLAND] * 5 + 1);
+  expect(temperature[6]).toBeGreaterThan(temperature[0]);
+});

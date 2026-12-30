@@ -136,3 +136,12 @@ it("gives a rule that asks for water the cells that touch any of it", () => {
   expect([...pack.cells.biome]).toEqual([floodplain, 6, floodplain, 6, 0, 0]);
   expect(() => Biomes.setRules(4, [{ water: ["swamp" as never] }])).toThrow();
 });
+
+it("takes the classic climate's biomes from the table, or from the rules when asked", () => {
+  place("BWh", 20, 8);
+  Object.assign(options.map, { climate: { classic: true } });
+  expect(biomeAt(30)).not.toBe(1); // 800 mm: no desert by the table
+
+  Object.assign(options.map, { climate: { classic: true, koppenBiomes: true } });
+  expect(biomeAt(30)).toBe(1); // hot desert, as its class says
+});

@@ -27,6 +27,19 @@ const MAX_PASSABLE_ELEVATION = 85;
 const TIER_BLEND_DEGREES = 7; // blend zone width (degrees) on each side of a wind tier boundary
 const VERTICAL_BLUR_PASSES = 3; // north-south smoothing of the tier-boundary precipitation bands
 
+const SEASON_SHIFT = 8; // degrees the wind belts follow the sun from the year's middle
+// latitude and modifier of the belts in a season: smoother than the year's, so that a shift of them shows
+const SEASON_BELTS = [
+  [0, 4],
+  [8, 3],
+  [18, 1.5],
+  [28, 0.7],
+  [38, 1.8],
+  [52, 3],
+  [65, 2],
+  [80, 1],
+  [98, 0.5]
+];
 const TIER_LATITUDES = [75, 45, 15, -15, -45, -75];
 const MIN_LAND_HEIGHT = 20;
 
@@ -43,6 +56,21 @@ class ClassicClimateModule {
   compute(h: ArrayLike<number>): { temp: Int8Array; prec: Uint8Array } {
     const temp = this.computeTemperature(h);
     return { temp, prec: this.computePrecipitation(h, temp) };
+  }
+
+  /** rain of a season, only to share out the year's by month: `phase` is 1 in July and -1 in January */
+  computeSeason(h: ArrayLike<number>, temp: ArrayLike<number>, phase: number): Float32Array {
+    const random = Math.random; // seeded below: asked for outside generation
+    const prec = this.pourRain(h, temp, new Float32Array(grid.cells.i.length), phase * SEASON_SHIFT);
+    Math.random = random;
+
+    // inland the winds barely tell the seasons apart: the air rising or sinking over a place does
+    const { latN, latT } = options.map.geography.coordinates;
+    for (let cell = 0; cell < prec.length; cell++) {
+      const latitude = latN - (grid.points[cell][1] / options.map.graph.height) * latT;
+      prec[cell] *= this.getSeasonBelt(Math.abs(latitude - phase * SEASON_SHIFT));
+    }
+    return prec;
   }
 
   /** the biome of every pack cell, by the matrix */
@@ -152,9 +180,20 @@ class ClassicClimateModule {
 
   /** precipitation of every grid cell for the given heights and temperatures, the grid itself stays untouched */
   computePrecipitation(h: ArrayLike<number>, temp: ArrayLike<number>): Uint8Array {
+    return this.pourRain(h, temp, new Uint8Array(grid.cells.i.length));
+  }
+
+  /** the winds' rain into an empty field: bytes for the year, floats for a season, whose ratios must not round away */
+  private pourRain<T extends Uint8Array | Float32Array>(
+    h: ArrayLike<number>,
+    temp: ArrayLike<number>,
+    empty: T,
+    shift = 0
+  ): T {
     Math.random = Alea(options.map.seed); // the same winds for the same map, whoever rolled before
     const { cells, cellsX, cellsY, sampling, spacing } = grid;
-    let prec = new Uint8Array(cells.i.length); // reassigned per wind pass: pour writes into the current one
+    const vertical = empty.slice() as T;
+    let prec = empty; // reassigned per wind pass: pour writes into the current one
     const pour = (cell: number, amount: number) => {
       prec[cell] = Math.min(prec[cell] + amount, 255); // winds add up: a wrapped byte would leave the wettest cell dry
     };
@@ -215,7 +254,7 @@ class ClassicClimateModule {
       }
     };
 
-    const { westerly, easterly, northerly, southerly } = this.getWindBands();
+    const { westerly, easterly, northerly, southerly } = this.getWindBands(shift);
 
     // horizontal passes
     if (westerly.length) passWind(westerly, 120 * modifier, 1, cellsX, dx / spacing);
@@ -223,10 +262,10 @@ class ClassicClimateModule {
     const precH = prec;
 
     // vertical passes into a separate accumulator
-    prec = new Uint8Array(cells.i.length);
+    prec = vertical;
     const vertT = southerly + northerly;
     if (northerly) {
-      const bandN = ((Math.abs(options.map.geography.coordinates.latN) - 1) / 5) | 0;
+      const bandN = ((Math.abs(options.map.geography.coordinates.latN - shift) - 1) / 5) | 0;
       const latModN =
         options.map.geography.coordinates.latT > 60 ? (mean(LATITUDE_MODIFIER) as number) : LATITUDE_MODIFIER[bandN];
       const maxPrecN = (northerly / vertT) * 60 * modifier * latModN;
@@ -234,7 +273,7 @@ class ClassicClimateModule {
     }
 
     if (southerly) {
-      const bandS = ((Math.abs(options.map.geography.coordinates.latS) - 1) / 5) | 0;
+      const bandS = ((Math.abs(options.map.geography.coordinates.latS - shift) - 1) / 5) | 0;
       const latModS =
         options.map.geography.coordinates.latT > 60 ? (mean(LATITUDE_MODIFIER) as number) : LATITUDE_MODIFIER[bandS];
       const maxPrecS = (southerly / vertT) * 60 * modifier * latModS;
@@ -247,22 +286,22 @@ class ClassicClimateModule {
   }
 
   /** sum both passes, reduced where they contribute alike: corners exposed to both would double up */
-  private combinePasses(precH: Uint8Array, precV: Uint8Array): Uint8Array<ArrayBuffer> {
-    const combined = new Uint8Array(precH.length);
+  private combinePasses<T extends Uint8Array | Float32Array>(precH: T, precV: T): T {
+    const combined = precH.slice() as T;
     for (let i = 0; i < precH.length; i++) {
       const h = precH[i];
       const v = precV[i];
       const total = h + v;
-      if (!total) continue;
+      if (!total) continue; // both zero, as the copy already is
       const balance = (2 * Math.min(h, v)) / total; // 0 = one-sided, 1 = equally from both
       const factor = 1 - 0.2 * balance * balance; // soft curve, max ~20% reduction at perfect balance
-      combined[i] = minmax(Math.round(total * factor), 0, 255);
+      combined[i] = this.fit(combined, total * factor);
     }
     return combined;
   }
 
   /** blur north-south only, so the east-west rain-shadow structure is preserved */
-  private blurVertically(prec: Uint8Array, cellsX: number, cellsY: number): void {
+  private blurVertically(prec: Uint8Array | Float32Array, cellsX: number, cellsY: number): void {
     const precF = new Float32Array(prec);
     for (let pass = 0; pass < VERTICAL_BLUR_PASSES; pass++) {
       const src = precF.slice();
@@ -273,11 +312,22 @@ class ClassicClimateModule {
         }
       }
     }
-    for (let i = 0; i < prec.length; i++) prec[i] = minmax(Math.round(precF[i]), 0, 255);
+    for (let i = 0; i < prec.length; i++) prec[i] = this.fit(prec, precF[i]);
+  }
+
+  private fit(field: Uint8Array | Float32Array, value: number): number {
+    return field instanceof Uint8Array ? minmax(Math.round(value), 0, 255) : value;
+  }
+
+  private getSeasonBelt(latitude: number): number {
+    const next = SEASON_BELTS.findIndex(([at]) => at >= latitude);
+    if (next <= 0) return SEASON_BELTS[next ? SEASON_BELTS.length - 1 : 0][1];
+    const [[from, low], [to, high]] = [SEASON_BELTS[next - 1], SEASON_BELTS[next]];
+    return low + ((high - low) * (latitude - from)) / (to - from);
   }
 
   /** rows and columns the winds enter the map through */
-  private getWindBands(): Winds {
+  private getWindBands(shift: number): Winds {
     const angles = this.getTierAngles();
     const { cells, cellsX, cellsY } = grid;
     const westerly: WindBand[] = [];
@@ -296,16 +346,18 @@ class ClassicClimateModule {
     };
 
     range(0, cells.i.length, cellsX).forEach((cellId, rowId) => {
-      const lat = options.map.geography.coordinates.latN - (rowId / cellsY) * options.map.geography.coordinates.latT;
+      const { latN, latT } = options.map.geography.coordinates;
+      const lat = latN - (rowId / cellsY) * latT - shift; // the latitude whose belt lies here
 
       // interpolate the latitude modifier between bands, so humidity doesn't jump at band edges
       const bandExact = Math.max(0, (Math.abs(lat) - 1) / 5);
       const bandLow = Math.min(Math.floor(bandExact), LATITUDE_MODIFIER.length - 1);
       const bandHigh = Math.min(bandLow + 1, LATITUDE_MODIFIER.length - 1);
       const t = bandExact - bandLow;
-      const latMod = LATITUDE_MODIFIER[bandLow] * (1 - t) + LATITUDE_MODIFIER[bandHigh] * t;
+      const yearly = LATITUDE_MODIFIER[bandLow] * (1 - t) + LATITUDE_MODIFIER[bandHigh] * t;
+      const latMod = shift ? this.getSeasonBelt(Math.abs(lat)) : yearly;
 
-      const tier = (Math.abs(lat - 89) / 30) | 0; // 30° tiers from 0 to 5, north to south
+      const tier = Math.min((Math.abs(lat - 89) / 30) | 0, 5); // 30° tiers from 0 to 5, north to south
       const { isWest, isEast, isNorth, isSouth } = getDirections(tier);
 
       if (isWest) westerly.push([cellId, latMod, tier]);
