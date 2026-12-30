@@ -289,7 +289,7 @@ class ClimateEditorController {
           "planet",
           t("Planet"),
           `<table>
-            <tr data-tip="${t("Classic ignores monsoons, currents and anomalies, and knows the year alone")}">
+            <tr data-tip="${t("Classic ignores monsoons, currents and anomalies, and its seasons only follow the sun")}">
               <td></td><td>${t("Model")}</td><td colspan="3"><select id="climateModel">
                 <option value="new">${t("New")}</option><option value="classic">${t("Classic")}</option>
               </select></td>

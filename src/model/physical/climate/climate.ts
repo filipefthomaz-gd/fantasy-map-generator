@@ -46,14 +46,18 @@ interface Extremes {
   rain: [Float32Array, Float32Array];
 }
 
+/** by grid cell: °C July stands above the year, and the rain rates of the two extremes */
+type Swings = { swing: Float32Array; january: Float32Array; july: Float32Array };
+
 class ClimateModule {
   private result: ClimateResult | null = null;
   private resultKey: unknown[] = [];
-  private swings: { swing: Float32Array; january: Float32Array; july: Float32Array } | null = null;
+  private swings: Swings | null = null;
   private storms: SeasonStorms[] | null = null; // of January and July
   private day: { day: number | null; climate: ClimateOfDay } | null = null;
   private wind: { day: number; solved: WindOfDay } | null = null; // the last day solved
   private cells: { day: number; temp: Float32Array; prec: Float32Array } | null = null; // the last day asked for
+  private classicSwings: { key: unknown[]; swings: Swings } | null = null;
   private changes: { key: unknown[]; solved: Map<string, Extremes> } | null = null;
   private placed: { raster: Raster; key: string; own: Placed; all: Placed } | null = null;
   private held = false; // the Map keeps the climate it was generated with while its inputs are edited
@@ -65,6 +69,7 @@ class ClimateModule {
       const { temp, prec } = ClassicClimate.compute(grid.cells.h);
       grid.cells.temp = temp;
       grid.cells.prec = prec;
+      this.cells = null;
       return;
     }
     const result = this.solveHeights(grid.cells.h);
@@ -362,7 +367,7 @@ class ClimateModule {
   /** drop the climate kept: its inputs and the grid were written as data, not generated */
   forget(): void {
     this.result = null;
-    this.swings = this.storms = this.day = this.cells = null;
+    this.swings = this.classicSwings = this.storms = this.day = this.cells = null;
   }
 
   /** drop the solves kept to tell what placed inputs change */
@@ -552,8 +557,33 @@ class ClimateModule {
     return this.storms;
   }
 
-  /** the model's swing of every grid cell: what moves the saved baseline to a date */
-  private getSwings() {
+  /** classic seasons: the belts follow the sun; the year's temperature and rain stay as classic has them */
+  private getClassicSwings(): Swings {
+    const { climate, geography, units } = options.map;
+    const { temperature, winds, precipitation } = climate;
+    const inputs = JSON.stringify([temperature, winds, precipitation, geography.coordinates, units.height.exponent]);
+    const key = [grid, grid.cells.h, grid.cells.temp, inputs];
+    if (this.classicSwings?.key.every((part, index) => part === key[index])) return this.classicSwings.swings;
+
+    const { h, temp } = grid.cells;
+    const raster = this.getRaster(h, true);
+    const inland = Heat.getInland(raster);
+    const size = grid.points.length;
+    const swing = new Float32Array(size);
+    for (let cell = 0; cell < size; cell++) {
+      const [x, y] = grid.points[cell];
+      const latitude = geography.coordinates.latN - (y / options.map.graph.height) * geography.coordinates.latT;
+      swing[cell] = Heat.getSwing(latitude, ClimateRaster.sample(inland, raster, x, y));
+    }
+    const [january, july] = [-1, 1].map(phase => ClassicClimate.computeSeason(h, temp, phase));
+    this.classicSwings = { key, swings: { swing, january, july } };
+    this.cells = null;
+    return this.classicSwings.swings;
+  }
+
+  /** the swing of every grid cell: what moves the saved baseline to a date */
+  private getSwings(): Swings {
+    if (options.map.climate.classic) return this.getClassicSwings();
     const result = this.derive();
     if (this.swings) return this.swings;
 
