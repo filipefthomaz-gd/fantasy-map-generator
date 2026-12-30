@@ -34,7 +34,7 @@ class BiomesGenerator {
   define(): void {
     if (!options.map.biomes.length) options.map.biomes = getDefaultBiomes();
 
-    if (options.map.climate?.classic) {
+    if (this.usesTable()) {
       pack.cells.biome = ClassicClimate.getBiomes();
       return;
     }
@@ -43,6 +43,12 @@ class BiomesGenerator {
     pack.cells.biome = Uint8Array.from(pack.cells.h, (height, cellId) =>
       this.getId(cellId, height < this.MIN_LAND_HEIGHT ? water : land)
     );
+  }
+
+  /** the classic climate takes its biomes from the old table, unless asked to follow the rules */
+  private usesTable(): boolean {
+    const climate = options.map.climate;
+    return Boolean(climate?.classic && !climate.koppenBiomes);
   }
 
   /** Whether a biome is of a type: "water", "forest"… What depends on a biome asks this, never its id or name */
@@ -196,7 +202,7 @@ class BiomesGenerator {
   getId(cellId: number, claims = this.getClaims(pack.cells.h[cellId] < this.MIN_LAND_HEIGHT)): number {
     const height = pack.cells.h[cellId];
     const gridCell = pack.cells.g[cellId];
-    if (options.map.climate?.classic) {
+    if (this.usesTable()) {
       return ClassicClimate.getId(4 + grid.cells.prec[gridCell], grid.cells.temp[gridCell], height, false);
     }
     const values = { height, temp: grid.cells.temp[gridCell], prec: grid.cells.prec[gridCell] * 100 };

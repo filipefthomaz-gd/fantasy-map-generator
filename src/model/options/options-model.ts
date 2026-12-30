@@ -344,6 +344,7 @@ class OptionsModel {
 
     const { climate, units, lore } = map;
     climate.classic = previous.climate?.classic;
+    climate.koppenBiomes = previous.climate?.koppenBiomes;
     units.area.radius = previous.units?.area.radius;
     const roll = climate.classic ? CLASSIC_ROLLS : ROLLS; // of a new map's temperatures and precipitation
     const { temperature } = climate;

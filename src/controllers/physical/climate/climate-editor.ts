@@ -15,6 +15,7 @@ import { Controllers } from "@/controllers";
 import { layerLabel } from "@/data/layer-labels";
 import { Options } from "@/model/options/options-model";
 import { Pins } from "@/model/options/pins";
+import { Biomes } from "@/model/physical/biomes-generator";
 import { Climate } from "@/model/physical/climate/climate";
 import { Heat } from "@/model/physical/climate/heat";
 import { Winds } from "@/model/physical/climate/winds";
@@ -149,6 +150,8 @@ class ClimateEditorController {
 
   private draw(): void {
     ensureEl<HTMLSelectElement>("climateModel").value = options.map.climate.classic ? "classic" : "new";
+    ensureEl<HTMLSelectElement>("climateBiomes").value = options.map.climate.koppenBiomes ? "koppen" : "table";
+    ensureEl("climateBiomesRow").style.display = options.map.climate.classic ? "" : "none";
     this.fillInputs();
     this.drawViews();
     this.drawGlobeFill();
@@ -291,6 +294,11 @@ class ClimateEditorController {
                 <option value="new">${t("New")}</option><option value="classic">${t("Classic")}</option>
               </select></td>
             </tr>
+            <tr id="climateBiomesRow" data-tip="${t("What biomes are made from: the classic table, or the Köppen classes by the biome rules. Changing it redefines all biomes, painted ones too")}">
+              <td></td><td>${t("Biomes")}</td><td colspan="3"><select id="climateBiomes">
+                <option value="table">${t("Classic")}</option><option value="koppen">${t("Köppen")}</option>
+              </select></td>
+            </tr>
             ${temperatures.join("")}${precipitation}
             <tr data-tip="${t("The map's latitudes")}">
               <td></td><td>${t("Map")}</td><td colspan="2" id="climateMapLatitudes"></td>
@@ -322,6 +330,7 @@ class ClimateEditorController {
 
     ensureEl("restoreWinds").addEventListener("click", this.restoreWinds);
     ensureEl<HTMLSelectElement>("climateModel").addEventListener("change", this.onModelChange);
+    ensureEl<HTMLSelectElement>("climateBiomes").addEventListener("change", this.onBiomesChange);
     ensureEl("climateAddWind").addEventListener("click", this.addWind);
     ensureEl("climateOpenWorld").addEventListener("click", () => Controllers.WorldEditor.open());
     const windList = ensureEl("climateWindList");
@@ -362,6 +371,14 @@ class ClimateEditorController {
   private readonly onModelChange = (event: Event): void => {
     options.map.climate.classic = (event.target as HTMLSelectElement).value === "classic";
     this.applyChange();
+  };
+
+  /** biomes only: the climate and the rivers stay as they are */
+  private readonly onBiomesChange = (event: Event): void => {
+    options.map.climate.koppenBiomes = (event.target as HTMLSelectElement).value === "koppen";
+    Options.save();
+    Biomes.define();
+    Layers.draw("biomes");
   };
 
   private readonly onSettingInput = (event: Event): void => {
