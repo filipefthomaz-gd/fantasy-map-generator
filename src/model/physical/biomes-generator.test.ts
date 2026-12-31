@@ -72,6 +72,36 @@ it("refuses rules for a removed biome, an unknown class and an inverted range", 
   expect(options.map.biomes[4]).toEqual(getDefaultBiomes()[4]);
 });
 
+it("gives the cells of a removed biome to the other rules, and leaves the rest as painted", () => {
+  place("ET");
+  Object.assign(pack.cells, {
+    h: [30, 30, 10],
+    g: [0, 0, 0],
+    c: [[], [], []],
+    f: [0, 0, 0],
+    r: [0, 0, 0],
+    biome: Uint8Array.from([9, 4, 0])
+  });
+  Biomes.remove(9);
+  expect([...pack.cells.biome]).toEqual([10, 4, 0]);
+
+  Biomes.remove(10); // no rule is left for the class: the first land biome
+  expect([...pack.cells.biome]).toEqual([1, 4, 0]);
+});
+
+it("lets the rules replace a removed biome that the classic climate's table asks for", () => {
+  place("Cfb", 10, 4);
+  Object.assign(options.map, { climate: { classic: true } });
+  const id = biomeAt(30);
+  Object.assign(pack.cells, { fl: [0], i: [0], biome: Uint8Array.from([id]) });
+
+  Biomes.remove(id);
+  const replacement = pack.cells.biome[0];
+  expect(replacement).not.toBe(id);
+  Biomes.define();
+  expect(pack.cells.biome[0]).toBe(replacement);
+});
+
 it("drops the rules of a removed biome", () => {
   place("ET");
   const custom = addBiome();

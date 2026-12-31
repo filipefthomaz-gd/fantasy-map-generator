@@ -2,8 +2,8 @@
 
 import { Controllers } from "@/controllers";
 import { LAYER_TOGGLES, underlineHotkey } from "@/data/layer-labels";
-import type { LayerId } from "@/renderers/layers";
-import { Layers } from "@/renderers/layers";
+import type { LayerId } from "@/renderers/layers/layers";
+import { Layers } from "@/renderers/layers/layers";
 import { type Quarter, Seasons } from "@/renderers/seasons";
 import { ViewportLayers } from "@/renderers/viewport/viewport-renderer";
 import { isCtrlClick } from "@/utils/common-utils";
@@ -18,6 +18,7 @@ export const LAYER_PRESETS: Record<string, string> = {
   provinces: t("Provinces map"),
   heightmap: t("Heightmap"),
   physical: t("Physical map"),
+  plates: t("Tectonic plates"),
   koppen: `${t("Climate")}: ${t("Köppen classes")}`,
   biomes: `${t("Climate")}: ${t("Biomes")}`,
   temperature: `${t("Climate")}: ${t("Temperature")}`,

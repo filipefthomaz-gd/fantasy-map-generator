@@ -1,7 +1,7 @@
 // The map or, while editing, the heightmap drawn in Mercator. A view only: nothing is moved or recalculated
 import { HeightmapEditor } from "@/controllers/physical/heightmap-editor";
 import { Grid } from "@/model/graph/grid-generator";
-import { HeightmapColorSchemes } from "@/renderers/heightmap/heightmap-color-schemes";
+import { HeightmapColorSchemes } from "@/renderers/layers/heightmap/heightmap-color-schemes";
 import { Services } from "@/services";
 import { createBrushStroke } from "@/utils/brush-utils";
 import { t } from "@/utils/i18n";

@@ -8,7 +8,7 @@ import { Pins } from "@/model/options/pins";
 import { Coordinates } from "@/model/physical/coordinates";
 import { States } from "@/model/political/states-generator";
 import { getKmInDistanceUnit } from "@/model/units";
-import { Layers } from "@/renderers/layers";
+import { Layers } from "@/renderers/layers/layers";
 import { App } from "@/ui/app-commands";
 import { Dialog } from "@/ui/dialog/dialog";
 import { checkbox } from "@/ui/elements/checkbox";

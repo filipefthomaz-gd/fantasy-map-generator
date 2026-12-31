@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { Options } from "@/model/options/options-model";
 import { Seasons } from "./seasons";
 
-vi.mock("@/renderers/layers", () => ({ Layers: { draw: vi.fn() } }));
+vi.mock("@/renderers/layers/layers", () => ({ Layers: { draw: vi.fn() } }));
 
 beforeEach(() => {
   document.body.innerHTML = '<div id="ice"></div>';

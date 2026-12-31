@@ -1578,26 +1578,33 @@ class RoutesModule {
     default: curveCatmullRom.alpha(0.1)
   };
 
+  getCurve(group: string): CurveFactory {
+    return this.ROUTE_CURVES[group] || this.ROUTE_CURVES.default;
+  }
+
+  /** Great-circle-style arc of an airway, a quadratic bezier between its ends ignoring terrain cells */
+  getAirwayArc(points: RoutePoint[]): [start: Point, control: Point, end: Point] | null {
+    const [x1, y1] = points[0];
+    const [x2, y2] = points[points.length - 1];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    if (Math.hypot(dx, dy) < 0.001) return null;
+    // the control point is offset by 18% of the distance, perpendicular (90° CCW) to give a left-arcing curve
+    const f = 0.18;
+    const control: Point = [(x1 + x2) / 2 - dy * f, (y1 + y2) / 2 + dx * f];
+    return [[x1, y1], control, [x2, y2]];
+  }
+
   getPath({ group, points }: { group: string; points: RoutePoint[] }): string {
     if (group === "airways") {
-      // Great-circle-style arc: quadratic bezier between endpoints, ignoring terrain cells
-      const [x1, y1] = points[0];
-      const [x2, y2] = points[points.length - 1];
-      const dx = x2 - x1;
-      const dy = y2 - y1;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 0.001) return "";
-      // Offset control point 18% of distance, perpendicular (90° CCW) to give a left-arcing curve
-      const f = 0.18;
-      const cx = (x1 + x2) / 2 - (dy / dist) * dist * f;
-      const cy = (y1 + y2) / 2 + (dx / dist) * dist * f;
-      const r = (v: number) => Math.round(v * 10) / 10;
-      return `M${r(x1)},${r(y1)} Q${r(cx)},${r(cy)} ${r(x2)},${r(y2)}`;
+      const arc = this.getAirwayArc(points);
+      if (!arc) return "";
+      const [start, control, end] = arc.map(point => point.map(v => Math.round(v * 10) / 10));
+      return `M${start} Q${control} ${end}`;
     }
 
     const lineGen = line();
-    const curve = this.ROUTE_CURVES[group] || this.ROUTE_CURVES.default;
-    lineGen.curve(curve);
+    lineGen.curve(this.getCurve(group));
     const path = round(lineGen(points.map(p => [p[0], p[1]]))!, 1);
     return path;
   }
@@ -1606,7 +1613,7 @@ class RoutesModule {
     const route = this.byId(routeId);
     if (!route) return 0;
 
-    const curve = this.ROUTE_CURVES[route.group] || this.ROUTE_CURVES.default;
+    const curve = this.getCurve(route.group);
     return curveLength(
       route.points.map(([x, y]) => [x, y]),
       curve

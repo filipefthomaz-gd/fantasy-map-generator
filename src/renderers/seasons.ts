@@ -2,7 +2,7 @@
 // displayed temperatures. Presentation only: the generated data is never changed.
 // Temperatures shift only while ClimateDisplay shows the year: a date or a month has the model's own season
 import { ClimateDisplay } from "@/renderers/climate-display";
-import { Layers } from "@/renderers/layers";
+import { Layers } from "@/renderers/layers/layers";
 import { ensureEl } from "@/utils/node-utils";
 
 export type Quarter = "q1" | "q2" | "q3" | "q4";

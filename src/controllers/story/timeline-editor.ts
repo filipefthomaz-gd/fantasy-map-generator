@@ -1,6 +1,6 @@
 // World Timeline: in-session snapshots of the political map (states, burgs, cultures, religions,
 // provinces and population) that can be restored later. Not persisted in the .map file (fork-only)
-import { Layers } from "@/renderers/layers";
+import { Layers } from "@/renderers/layers/layers";
 import { Dialog } from "@/ui/dialog/dialog";
 import { toast } from "@/ui/toasts";
 import { t } from "@/utils/i18n";

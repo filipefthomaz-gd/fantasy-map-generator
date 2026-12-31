@@ -476,10 +476,32 @@
       "filter": null,
       "mask": "url(#water)"
     },
+    "options": {
+      "corner": "top-right",
+      "x": 100,
+      "y": 100,
+      "size": 0.25
+    },
     "groups": {
       "compassRose": {
-        "attrs": {
-          "transform": "translate(80 80) scale(.25)"
+        "options": {
+          "points": 4,
+          "shape": "straight",
+          "width": 0.3,
+          "overhang": 0,
+          "smallPoints": 0.8,
+          "center": "disc",
+          "ring": "band",
+          "lines": "none",
+          "fleur": 0,
+          "letters": "cardinal",
+          "font-family": "Kelly Slab",
+          "stroke": "#d9d6d0",
+          "light": "#d9d6d0",
+          "dark": "#5a5956",
+          "accent": "#a12313",
+          "ringColor": "#a12313",
+          "hatching": false
         }
       }
     }
@@ -915,8 +937,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.15,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase; transform: translate(0em, -0.4em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase; transform: translate(0em, -0.4em)"
         }
       },
       "city": {
@@ -936,8 +957,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.1,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "town": {
@@ -957,8 +977,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "village": {
@@ -978,8 +997,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "hamlet": {
@@ -999,8 +1017,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "fort": {
@@ -1020,8 +1037,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "monastery": {
@@ -1041,8 +1057,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "caravanserai": {
@@ -1062,8 +1077,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "trading_post": {
@@ -1083,8 +1097,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.05,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; transform: translate(0em, -0.5em)"
         }
       },
       "state": {
@@ -1104,8 +1117,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 3,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase"
         }
       },
       "province": {
@@ -1125,8 +1137,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 1.0499999999999998,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase"
         }
       },
       "route": {
@@ -1146,8 +1157,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.1,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0"
         }
       },
       "river": {
@@ -1167,8 +1177,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 0.1,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0"
         }
       },
       "added": {
@@ -1188,8 +1197,7 @@
           "font-weight": null,
           "text-decoration": null,
           "letter-spacing": 3,
-          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase",
-          "filter": null
+          "style": "text-shadow: #dedbd4 1px 1px 0, #dedbd4 -1px 1px 0, #dedbd4 1px -1px 0, #dedbd4 -1px -1px 0; text-transform: uppercase"
         }
       }
     }
@@ -1701,9 +1709,12 @@
       },
       "statesHalo": {
         "attrs": {
-          "opacity": 0,
-          "stroke-width": 0,
-          "filter": "blur(1px)"
+          "opacity": 0.5,
+          "stroke-width": 5,
+          "filter": "blur(2px)"
+        },
+        "options": {
+          "render": false
         }
       }
     },
@@ -1792,6 +1803,20 @@
       "stroke-linejoin": null,
       "filter": null,
       "mask": null
+    }
+  },
+  "plates": {
+    "attrs": {
+      "opacity": null,
+      "filter": null
+    },
+    "options": {
+      "fill": 0.15,
+      "width": 1,
+      "colliding": "#c0504d",
+      "parting": "#3f6fa8",
+      "sliding": "#8a8a8a",
+      "arrows": true
     }
   }
 }

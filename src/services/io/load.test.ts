@@ -49,6 +49,19 @@ describe("normalizeForkLayout", () => {
     expect(data[56]).toBe('[{"type":"war"}]');
   });
 
+  it.each(["1.165.0", "1.166.0"])("reads fork saves of v%s after upstream's plates", version => {
+    const data = save(58, 58);
+    data[57] = "0,1,1";
+    expect(normalizeForkLayout(data, version)).toEqual(fork);
+    expect(data).toEqual(Object.assign(save(58), { 57: "0,1,1" }));
+  });
+
+  it("never takes a v1.164 fork's resources for plates", () => {
+    const data = save(57, 57);
+    normalizeForkLayout(data, "1.164.0");
+    expect(data[57]).toBeUndefined();
+  });
+
   it.each([
     ["1.155.0", 53],
     ["1.156.0", 54],
@@ -58,7 +71,8 @@ describe("normalizeForkLayout", () => {
     ["1.161.0", 57],
     ["1.162.0", 57],
     ["1.163.2", 57],
-    ["1.164.0", 57]
+    ["1.164.0", 57],
+    ["1.165.0", 58]
   ])("finds no fork lines in upstream saves of v%s", (version, upstreamLines) => {
     const data = save(upstreamLines);
     expect(normalizeForkLayout(data, version)).toEqual(none);

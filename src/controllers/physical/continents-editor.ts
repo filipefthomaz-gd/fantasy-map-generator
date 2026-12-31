@@ -2,8 +2,8 @@
 import { Controllers } from "@/controllers";
 import { type Continent, Continents } from "@/model/physical/continents-generator";
 import { cellArea, getArea, getAreaUnit } from "@/model/units";
-import { Layers } from "@/renderers/layers";
-import { LegendBoxes } from "@/renderers/legend-boxes";
+import { Layers } from "@/renderers/layers/layers";
+import { LegendBoxes } from "@/renderers/layers/legend/legend-boxes";
 import type { LegendItem } from "@/types/legend";
 import { Dialog } from "@/ui/dialog/dialog";
 import { applyLineHighlighting } from "@/ui/dialog/highlighting";

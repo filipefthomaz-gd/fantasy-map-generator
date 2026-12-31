@@ -34,15 +34,14 @@ class BiomesGenerator {
   define(): void {
     if (!options.map.biomes.length) options.map.biomes = getDefaultBiomes();
 
+    const getBiome = this.getDefiner();
     if (this.usesTable()) {
-      pack.cells.biome = ClassicClimate.getBiomes();
+      const biomes = ClassicClimate.getBiomes();
+      pack.cells.biome = biomes.map((id, cellId) => (options.map.biomes[id]?.removed ? getBiome(cellId) : id));
       return;
     }
 
-    const [land, water] = [this.getClaims(false), this.getClaims(true)];
-    pack.cells.biome = Uint8Array.from(pack.cells.h, (height, cellId) =>
-      this.getId(cellId, height < this.MIN_LAND_HEIGHT ? water : land)
-    );
+    pack.cells.biome = Uint8Array.from(pack.cells.h, (_, cellId) => getBiome(cellId));
   }
 
   /** the classic climate takes its biomes from the old table, unless asked to follow the rules */
@@ -54,6 +53,12 @@ class BiomesGenerator {
   /** Whether a biome is of a type: "water", "forest"… What depends on a biome asks this, never its id or name */
   is(biomeId: number, type: BiomeType): boolean {
     return options.map.biomes[biomeId]?.types?.includes(type) ?? false;
+  }
+
+  /** Whether a biome is the only one of the land, or of the water: it cannot be removed */
+  isOnly(biomeId: number): boolean {
+    const isWater = this.is(biomeId, "water");
+    return !options.map.biomes.some(({ i, removed }) => !removed && i !== biomeId && this.is(i, "water") === isWater);
   }
 
   /** Whether two biomes are the same ground to those who live there: one biome, or two of the same types */
@@ -132,13 +137,18 @@ class BiomesGenerator {
     return i;
   }
 
-  /** Remove a biome that no cell uses */
+  /** Remove a biome, unless it is the only land or the only water one. Its cells take the biomes the other rules give them; their rural population does not follow until population is regenerated */
   remove(biomeId: number): void {
     const biome = this.living(biomeId);
-    if (pack.cells.biome.includes(biomeId)) throw new Error(`Biome ${biomeId} still has cells; paint them over first`);
     this.requireAnother(biomeId);
     biome.removed = true;
     delete biome.rules;
+
+    const { cells } = pack;
+    const getBiome = this.getDefiner();
+    cells.biome.forEach((id, cellId) => {
+      if (id === biomeId) cells.biome[cellId] = getBiome(cellId);
+    });
     Options.save();
   }
 
@@ -203,7 +213,8 @@ class BiomesGenerator {
     const height = pack.cells.h[cellId];
     const gridCell = pack.cells.g[cellId];
     if (this.usesTable()) {
-      return ClassicClimate.getId(4 + grid.cells.prec[gridCell], grid.cells.temp[gridCell], height, false);
+      const id = ClassicClimate.getId(4 + grid.cells.prec[gridCell], grid.cells.temp[gridCell], height, false);
+      if (!options.map.biomes[id]?.removed) return id; // the table does not know of a removed biome, the rules do
     }
     const values = { height, temp: grid.cells.temp[gridCell], prec: grid.cells.prec[gridCell] * 100 };
     let koppen: KoppenClass | undefined;
@@ -242,13 +253,15 @@ class BiomesGenerator {
       .flatMap(({ i, rules }) => (rules ?? []).map(rule => ({ biomeId: i, rule, count: Object.keys(rule).length })));
   }
 
+  /** the biome of a cell by the rules, which are collected once for all cells */
+  private getDefiner(): (cellId: number) => number {
+    const [land, water] = [this.getClaims(false), this.getClaims(true)];
+    return cellId => this.getId(cellId, pack.cells.h[cellId] < this.MIN_LAND_HEIGHT ? water : land);
+  }
+
   /** the land and the water each keep a biome */
   private requireAnother(biomeId: number): void {
-    const isWater = this.is(biomeId, "water");
-    const another = options.map.biomes.some(
-      ({ i, removed }) => !removed && i !== biomeId && this.is(i, "water") === isWater
-    );
-    if (!another) throw new Error(`This is the only ${isWater ? "water" : "land"} biome`);
+    if (this.isOnly(biomeId)) throw new Error(`This is the only ${this.is(biomeId, "water") ? "water" : "land"} biome`);
   }
 
   /** a rule with only what says something */

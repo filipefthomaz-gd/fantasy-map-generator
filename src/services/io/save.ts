@@ -3,7 +3,7 @@
 import { GraphOverride } from "@/model/graph/graph-override";
 import { mapHistory } from "@/model/map-history";
 import { Notes } from "@/model/story/notes";
-import { Layers } from "@/renderers/layers";
+import { Layers } from "@/renderers/layers/layers";
 import { Services } from "@/services";
 import { getUsedFonts } from "@/services/fonts";
 import { getFileName } from "@/services/io/file-name";
@@ -95,8 +95,8 @@ function prepareMapData(viewOnly = false): string {
   const layers = JSON.stringify(Layers.state);
   const graphOverride = JSON.stringify(GraphOverride.state);
 
-  const { spacing, cellsX, cellsY, boundary, points, features } = grid;
-  const gridGeneral = JSON.stringify({ spacing, cellsX, cellsY, boundary, points, features });
+  const { spacing, cellsX, cellsY, boundary, points, features, plates } = grid;
+  const gridGeneral = JSON.stringify({ spacing, cellsX, cellsY, boundary, points, features, plates });
   const packFeatures = JSON.stringify(pack.features);
   const cultures = JSON.stringify(pack.cultures);
   const states = JSON.stringify(pack.states);
@@ -177,6 +177,7 @@ function prepareMapData(viewOnly = false): string {
     pack.cells.prosperity,
     pack.cells.development,
     events,
+    grid.cells.plate ?? "", // none until something needs the plates
     // fork-only data below: per-cell resources and continents
     pack.cells.resource ?? "",
     continents,

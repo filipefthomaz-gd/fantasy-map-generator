@@ -7,7 +7,7 @@ import { Routes } from "@/model/economy/routes-generator";
 import { Journeys } from "@/model/story/journeys/journeys-generator";
 import { type Transport, type TransportDomain, Transports } from "@/model/story/journeys/transports-generator";
 import { convertSpeed, getDistanceUnit } from "@/model/units";
-import { Layers } from "@/renderers/layers";
+import { Layers } from "@/renderers/layers/layers";
 import type { Burg } from "@/types/burg";
 import type { JourneyPoint } from "@/types/journey";
 import { Dialog } from "@/ui/dialog/dialog";

@@ -2,8 +2,16 @@ import { curveCatmullRom, curveLinear, curveLinearClosed } from "d3";
 import { describe, expect, it } from "vitest";
 import type { Point } from "@/model/graph/voronoi";
 import { buildHexGraph } from "@/model/graph/voronoi.testing";
-import { getLabelPath } from "../renderers/labels/label-markup";
-import { curveLength, getBoundingBox, getIsolines, getVertexPath, meander, parsePathPoints } from "./path-utils";
+import { getLabelPath } from "@/renderers/layers/labels/label-markup";
+import {
+  curveLength,
+  flattenQuadratic,
+  getBoundingBox,
+  getIsolines,
+  getVertexPath,
+  meander,
+  parsePathPoints
+} from "./path-utils";
 
 describe("parsePathPoints", () => {
   it("restores knots from a natural curve path", () => {
@@ -214,6 +222,13 @@ describe("addMeandering", () => {
     const alongFlow = meander(cells, positions, { startStep: 30, endDirection: [0, 1] });
     expect(alongFlow.points).toEqual(plain.points);
   });
+});
+
+it("flattenQuadratic follows the curve to its end, without the start", () => {
+  expect(flattenQuadratic([0, 0], [10, 0], [10, 10], 2)).toEqual([
+    [7.5, 2.5],
+    [10, 10]
+  ]);
 });
 
 describe("curveLength", () => {

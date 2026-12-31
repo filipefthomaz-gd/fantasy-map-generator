@@ -5,7 +5,6 @@ import { CULTURE_TYPE_LABELS, EXPENSE_LABELS } from "@/data/id-labels";
 import { Accounts } from "@/model/economy/accounts";
 import { Corruption } from "@/model/economy/corruption";
 import { Routes } from "@/model/economy/routes-generator";
-import { Pack } from "@/model/graph/pack-generator";
 import { Burgs } from "@/model/political/burgs-generator";
 import { Stability } from "@/model/political/stability";
 import { type State, States } from "@/model/political/states-generator";
@@ -13,10 +12,10 @@ import { Development } from "@/model/society/development-generator";
 import { Meanings } from "@/model/society/names/meanings";
 import { Tags } from "@/model/tags";
 import { getArea, getAreaUnit } from "@/model/units";
-import { redrawEmblem, removeEmblem } from "@/renderers/draw-emblems";
 import { EmblemRenderer } from "@/renderers/emblems/renderer";
-import { Layers } from "@/renderers/layers";
-import { LegendBoxes } from "@/renderers/legend-boxes";
+import { MapEmblems } from "@/renderers/layers/emblems/map-emblems";
+import { Layers } from "@/renderers/layers/layers";
+import { LegendBoxes } from "@/renderers/layers/legend/legend-boxes";
 import { fog, unfog } from "@/renderers/overlays/fogging";
 import { applyStateFocusFilters } from "@/renderers/overlays/state-focus";
 import { viewport } from "@/renderers/viewport/viewport";
@@ -1192,21 +1191,15 @@ function enterAddStateMode(this: HTMLElement): void {
 
 function addState(this: SVGElement, event: MouseEvent): void {
   const [x, y] = getMapPoint(event);
-  const cell = Pack.findCell(x, y)!;
-  const hadBurg = pack.cells.burg[cell];
-  const provinceId = pack.cells.province[cell];
-  let stateId: number;
   try {
-    stateId = States.add(x, y);
+    States.add(x, y);
   } catch (error) {
     toast(errorText(error), "error");
     return;
   }
   if (event.shiftKey === false) exitAddStateMode();
 
-  if (!hadBurg) redrawEmblem("burg", pack.states[stateId].capital);
-  redrawEmblem("state", stateId);
-  if (provinceId) redrawEmblem("province", provinceId); // it is gone if this was its only cell
+  MapEmblems.redraw();
   Layers.hide("provinces");
   Layers.draw("burgIcons", "labels", "routes", "states", "borders");
   statesTable.refresh();
@@ -1350,7 +1343,6 @@ const statesAnnex = createAnnexMode({
 });
 
 function mergeStates(statesToMerge: number[], rulingStateId: number, asProvinces = false): void {
-  for (const stateId of statesToMerge) removeEmblem("state", stateId);
   States.merge(rulingStateId, statesToMerge, asProvinces);
   closeEntityDialogs();
 

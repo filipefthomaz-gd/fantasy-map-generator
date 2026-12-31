@@ -16,15 +16,15 @@ import { NameBases } from "@/model/society/names/name-bases";
 import { Journeys } from "@/model/story/journeys/journeys-generator";
 import { Styles } from "@/model/styles/styles";
 import { keepSavedScale } from "@/model/units";
-import { applyVignetteOptions } from "@/renderers/draw-vignette";
-import { zonesFilter } from "@/renderers/draw-zones";
-import { FlowAnimation } from "@/renderers/flow/flow-animation";
 import { Hatches } from "@/renderers/hatches";
-import { HeightmapColorSchemes } from "@/renderers/heightmap/heightmap-color-schemes";
-import { Layers } from "@/renderers/layers";
+import { applyVignetteOptions } from "@/renderers/layers/draw-vignette";
+import { zonesFilter } from "@/renderers/layers/draw-zones";
+import { FlowAnimation } from "@/renderers/layers/flow/flow-animation";
+import { HeightmapColorSchemes } from "@/renderers/layers/heightmap/heightmap-color-schemes";
+import { Layers } from "@/renderers/layers/layers";
+import { TradeMarkers } from "@/renderers/layers/trade/trade-markers";
 import { MapPerformance } from "@/renderers/performance";
 import { StyleWriter } from "@/renderers/style-writer";
-import { TradeAnimation } from "@/renderers/trade-animation";
 import { undraw } from "@/renderers/undraw";
 import { Services } from "@/services";
 import { declareFont, fonts } from "@/services/fonts";
@@ -275,10 +275,17 @@ async function showUploadMessage(type: string, mapData: string[] | null, mapVers
 
 type ForkData = { resource?: string; continents?: string; resourceSecondary?: string; resourceRichness?: string };
 
+/** Where the fork lines start in the maps saved before a version of upstream that added lines of its own */
+const FORK_LINES_START: [version: string, start: number][] = [
+  ["1.156.0", 53],
+  ["1.157.0", 54], // v1.156 added legends at 53
+  ["1.159.0", 56], // v1.157 added prosperity and development at 54-55
+  ["1.165.0", 57] // v1.159 added events at 56; v1.165 added plates at 57, so the fork lines are at 58-61 since
+];
+
 /**
  * Pull the fork-only lines (per-cell resources and continents) out of the save data. They follow
- * upstream's last line: 57-60 since v1.159 added events at 56, 56-59 since v1.157 added prosperity and
- * development at 54-55, 54-57 since v1.156 added legends at 53, 53-56 before. The fork skipped v1.159,
+ * upstream's last line, see FORK_LINES_START. The fork skipped v1.159,
  * so a v1.158 map always holds them at 56. Maps saved by the fork before the v1.152 upstream merge kept
  * them at 41-44 and shifted goods to 45-50; they are told apart by the empty mapTimeline slot at 40,
  * where the upstream layout stores cells.good. The data is cut back to the upstream layout of its
@@ -299,7 +306,7 @@ export function normalizeForkLayout(data: string[], mapVersion: string | null): 
   }
 
   const isOlder = (version: string) => !!mapVersion && compareVersions(mapVersion, version).isOlder;
-  const start = isOlder("1.156.0") ? 53 : isOlder("1.157.0") ? 54 : isOlder("1.159.0") ? 56 : 57;
+  const start = FORK_LINES_START.find(([before]) => isOlder(before))?.[1] ?? 58;
   const [resource, continents, resourceSecondary, resourceRichness] = data.slice(start, start + 4);
   data.length = Math.min(data.length, start); // older fork maps lack the later upstream lines; the map update adds them
   return { resource, continents, resourceSecondary, resourceRichness };
@@ -350,6 +357,7 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
     grid.cells.f = Uint16Array.from(data[9].split(","), Number);
     grid.cells.t = Int8Array.from(data[10].split(","), Number);
     grid.cells.temp = Int8Array.from(data[11].split(","), Number);
+    if (data[57]) grid.cells.plate = Uint8Array.from(data[57].split(","), Number); // Plates estimates the missing ones
     const coastlineRepairs = MapRepair.repairCoastline();
     keepSavedScale();
     Pack.generate();
@@ -433,7 +441,7 @@ async function parseLoadedData(data: string[], mapVersion: string | null): Promi
     Goods.sync();
     Markets.sync();
     Routes.sync();
-    TradeAnimation.sync();
+    TradeMarkers.clear();
     FlowAnimation.keepOnly(Layers.state.active);
     Journeys.sync();
 

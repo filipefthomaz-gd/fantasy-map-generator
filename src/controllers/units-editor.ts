@@ -6,8 +6,8 @@ import { Pins } from "@/model/options/pins";
 import { Climate } from "@/model/physical/climate/climate";
 import { States } from "@/model/political/states-generator";
 import { applyPlanetSize, EARTH_RADIUS_KM } from "@/model/units";
-import { Layers } from "@/renderers/layers";
-import { LegendBoxes } from "@/renderers/legend-boxes";
+import { Layers } from "@/renderers/layers/layers";
+import { LegendBoxes } from "@/renderers/layers/legend/legend-boxes";
 import { Dialog } from "@/ui/dialog/dialog";
 import { refreshEditors } from "@/ui/dialog/dialog-helpers";
 
