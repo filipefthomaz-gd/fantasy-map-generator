@@ -3,6 +3,7 @@ import { Pack } from "@/model/graph/pack-generator";
 import { MIN_FLUX_TO_FORM_RIVER } from "@/model/physical/river-generator";
 import { Burgs } from "@/model/political/burgs-generator";
 import { Development } from "@/model/society/development-generator";
+import { cellArea } from "@/model/units";
 import type { Burg } from "@/types/burg";
 import { isWater } from "@/utils/height-utils";
 import { rn } from "@/utils/number-utils";
@@ -33,7 +34,8 @@ class PopulationModule {
     cells.s = new Int16Array(cells.i.length); // cell suitability array
     cells.pop = new Float32Array(cells.i.length); // cell population array
 
-    const meanArea = mean(cells.area)!; // to adjust population by cell area
+    const areas = Array.from(cells.i, i => cellArea(i, cells)); // true area: cells shrink poleward in spherical mode
+    const meanArea = mean(areas)!; // to adjust population by cell area
     const goodScores: number[] = [];
     for (const { i, value } of options.map.goods)
       goodScores[i] = Math.min(GOOD_SCORE * Math.log2(1 + Math.max(value, 0)), MAX_GOOD_SCORE);
@@ -68,7 +70,7 @@ class PopulationModule {
       }
 
       // cell rural population is suitability adjusted by cell area
-      cells.pop[i] = cells.s[i] > 0 ? (cells.s[i] * cells.area[i]) / meanArea : 0;
+      cells.pop[i] = cells.s[i] > 0 ? (cells.s[i] * areas[i]) / meanArea : 0;
     }
   }
 
