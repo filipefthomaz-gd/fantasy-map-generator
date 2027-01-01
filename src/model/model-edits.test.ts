@@ -143,6 +143,10 @@ describe("Burgs", () => {
     expect(pack.burgs[1].walls).toBe(1);
     Burgs.setBuilding(1, "walls", false);
     expect(pack.burgs[1].walls).toBe(0);
+    for (const stop of ["station", "airport"] as const) {
+      Burgs.setBuilding(1, stop, true);
+      expect(pack.burgs[1][stop]).toBe(1);
+    }
     expect(() => Burgs.setBuilding(1, "tavern", true)).toThrow("The building must be one of");
   });
 

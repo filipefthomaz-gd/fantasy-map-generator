@@ -27,7 +27,7 @@ import { gauss, P } from "@/utils/probability-utils";
 import { safeParseJSON } from "@/utils/string-utils";
 import { requireAdjustments, requireName, requireOneOf } from "@/utils/validation-utils";
 
-const BUILDINGS = ["citadel", "plaza", "shanty", "temple", "walls"] as const;
+const BUILDINGS = ["citadel", "plaza", "shanty", "temple", "walls", "station", "airport"] as const;
 
 /** the default burg style: white art with a dark outline */
 const BURG_PAINT = { fill: "#ffffff", stroke: "#3e3e4b" };
