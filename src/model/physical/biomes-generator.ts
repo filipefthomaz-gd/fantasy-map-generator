@@ -213,7 +213,13 @@ class BiomesGenerator {
     const height = pack.cells.h[cellId];
     const gridCell = pack.cells.g[cellId];
     if (this.usesTable()) {
-      const id = ClassicClimate.getId(4 + grid.cells.prec[gridCell], grid.cells.temp[gridCell], height, false);
+      const id = ClassicClimate.getId(
+        4 + grid.cells.prec[gridCell],
+        grid.cells.temp[gridCell],
+        height,
+        false,
+        ClassicClimate.isWetland(cellId)
+      );
       if (!options.map.biomes[id]?.removed) return id; // the table does not know of a removed biome, the rules do
     }
     const values = { height, temp: grid.cells.temp[gridCell], prec: grid.cells.prec[gridCell] * 100 };

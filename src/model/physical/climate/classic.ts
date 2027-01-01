@@ -42,13 +42,25 @@ const SEASON_BELTS = [
 ];
 const TIER_LATITUDES = [75, 45, 15, -15, -45, -75];
 const MIN_LAND_HEIGHT = 20;
+const HOT_DESERT_MOISTURE = 7; // desert under about 250 mm a year
+const COLD_DESERT_MOISTURE = 6; // cool land loses less to the air: desert under about 150 mm
+const GLACIER_TEMPERATURE = -8; // yearly mean under which land is ice; tundra from there to -5
+// wetland is water that cannot drain: flat low land by a river, a lake or a rainy coast
+const MARSH_RISE = 3; // the most a flat cell differs in height from the land around it
+const MARSH_TOP = 40; // height above which water runs off
+const MARSH_FLUX = 60; // a river of this size spills over flat land
+const MARSH_DRY_MOISTURE = 10; // under about 600 mm a year only a big river floods the land
+const MARSH_DRY_FLUX = 200;
+const MARSH_COAST_HEIGHT = 23;
+const MARSH_COAST_MOISTURE = 20;
+const SAVANNA_MOISTURE = 12; // savanna up to about 750 mm a year, a step the matrix bands are too coarse for
 
 // hot ↔ cold [>19°C; <-4°C]; dry ↕ wet
 const BIOMES_MATRIX = [
   new Uint8Array([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 10]),
   new Uint8Array([3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 9, 9, 9, 9, 10, 10, 10]),
   new Uint8Array([5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 9, 9, 9, 9, 9, 10, 10, 10]),
-  new Uint8Array([5, 6, 6, 6, 6, 6, 6, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 10, 10, 10]),
+  new Uint8Array([5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 9, 9, 9, 9, 9, 9, 10, 10, 10]),
   new Uint8Array([7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 9, 9, 9, 9, 9, 9, 10, 10])
 ];
 
@@ -94,27 +106,44 @@ class ClassicClimateModule {
       const height = heights[cellId];
       const moisture = height < MIN_LAND_HEIGHT ? 0 : calculateMoisture(cellId);
       const temperature = temp[gridReference[cellId]];
-      biomes[cellId] = this.getId(moisture, temperature, height, Boolean(riverIds[cellId]));
+      biomes[cellId] = this.getId(moisture, temperature, height, Boolean(riverIds[cellId]), this.isWetland(cellId));
     }
     return biomes;
   }
 
-  getId(moisture: number, temperature: number, height: number, hasRiver: boolean) {
+  getId(moisture: number, temperature: number, height: number, hasRiver: boolean, wetland = false) {
     if (height < 20) return 0; // all water cells: marine biome
-    if (temperature < -5) return 11; // too cold: permafrost biome
+    if (temperature < GLACIER_TEMPERATURE) return 11; // too cold: permafrost biome
+    if (temperature < -5) return 10; // tundra
     if (temperature >= 25 && !hasRiver && moisture < 8) return 1; // too hot and dry: hot desert biome
-    if (this.isWetland(moisture, temperature, height)) return 12; // too wet: wetland biome
+    if (wetland) return 12;
 
     const moistureBand = Math.min((moisture / 5) | 0, 4); // [0-4]
     const temperatureBand = Math.min(Math.max(20 - temperature, 0), 25); // [0-25]
+    // dry land the matrix would call savanna or grassland
+    if (!hasRiver && moistureBand === 1) {
+      if (temperature >= 18 && moisture < HOT_DESERT_MOISTURE) return 1; // hot desert
+      if (temperature >= 2 && temperature < 18 && moisture < COLD_DESERT_MOISTURE) return 2; // cold desert
+    }
+    if (temperature >= 18 && moistureBand === 2 && moisture < SAVANNA_MOISTURE) return 3; // savanna
     return BIOMES_MATRIX[moistureBand][temperatureBand];
   }
 
-  private isWetland(moisture: number, temperature: number, height: number) {
-    if (temperature <= -2) return false; // too cold
-    if (moisture > 40 && height < 25) return true; // near coast
-    if (moisture > 24 && height > 24 && height < 40) return true; // off coast
-    return false;
+  isWetland(cellId: number): boolean {
+    const { c, f, fl, g, h, r, t } = pack.cells;
+    const height = h[cellId];
+    if (height < MIN_LAND_HEIGHT || height >= MARSH_TOP) return false;
+    const moisture = 4 + grid.cells.prec[g[cellId]];
+    if (grid.cells.temp[g[cellId]] <= -5 || moisture < HOT_DESERT_MOISTURE) return false; // frozen or desert
+
+    const land = (neighbor: number) => h[neighbor] >= MIN_LAND_HEIGHT;
+    if (c[cellId].some(n => land(n) && Math.abs(h[n] - height) > MARSH_RISE)) return false;
+
+    const dry = moisture < MARSH_DRY_MOISTURE;
+    if (r[cellId] && fl[cellId] >= (dry ? MARSH_DRY_FLUX : MARSH_FLUX)) return true;
+    if (dry) return false;
+    if (c[cellId].some(n => !land(n) && pack.features[f[n]].type === "lake")) return true;
+    return t?.[cellId] === 1 && height < MARSH_COAST_HEIGHT && moisture > MARSH_COAST_MOISTURE;
   }
 
   /** temperature of every grid cell for the given heights, the grid itself stays untouched */
