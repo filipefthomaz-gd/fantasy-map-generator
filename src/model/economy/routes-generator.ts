@@ -2,6 +2,7 @@ import Alea from "alea";
 import { type CurveFactory, curveCatmullRom, line } from "d3";
 import Delaunator from "delaunator";
 import type { Label } from "@/model/annotations/labels-generator";
+import { planAirways, planRailways, type Stop } from "@/model/economy/transport-network";
 import { Pack } from "@/model/graph/pack-generator";
 import type { Point } from "@/model/graph/voronoi";
 import type { River } from "@/model/physical/river-generator";
@@ -25,6 +26,9 @@ export const MIN_PASSABLE_SEA_TEMP = -4;
 // Height scale is 20 (sea level) to 100 (highest peaks). Cells above this threshold
 // are impassable for railways — pathfinding must find a mountain pass or won't connect.
 const RAILWAY_MAX_HEIGHT = 70;
+// of the map diagonal: the longest line between two stations, and how fast flights thin out with distance
+const RAIL_MAX_SHARE = 0.3;
+const AIRWAY_REACH_SHARE = 0.35;
 const RIVER_TYPE_MODIFIER = 1.5;
 const ROUTE_TYPE_MODIFIERS: Record<string, number> = {
   "-1": 1, // coastline
@@ -725,128 +729,43 @@ class RoutesModule {
     return { score, urbScore, burgScore, popScore, formPts, tier };
   }
 
-  private computeAdvancement(state: State, ctx: ReturnType<RoutesModule["getAdvancementContext"]>): number {
-    return this.getAdvancementDetails(state, ctx).score;
-  }
-
   private generateRailwayRoutes(): Route[] {
     log.time("generateRailwayRoutes");
     const railways: Route[] = [];
-    const ctx = this.getAdvancementContext();
-    const RAILWAY_THRESHOLD = 40;
+    // track is laid beside roads, so only other track counts as already built
+    const roads = this.connections;
+    this.connections = new Set();
+    for (const route of pack.routes) {
+      if (route.group === "railways") this.addConnections(route.points.map(p => p[2]));
+    }
 
-    const qualifyingStates = pack.states.filter(
-      (s: State) => s?.i && !s.removed && this.computeAdvancement(s, ctx) >= RAILWAY_THRESHOLD
+    const stations = pack.burgs.filter((b: Burg) => b?.i && !b.removed && b.station === 1);
+    const getCost = this.createCostEvaluator({ isWater: false, mountainPenalty: 8, maxHeight: RAILWAY_MAX_HEIGHT });
+    const maxLength = Math.hypot(options.map.graph.width, options.map.graph.height) * RAIL_MAX_SHARE;
+
+    planRailways(
+      stations.map(b => ({ ...b, i: b.i!, feature: pack.cells.f[b.cell] as number })),
+      this.relation,
+      maxLength,
+      (a, b) => {
+        const exit = pack.burgs[b.i].cell;
+        const path = findPath(pack.burgs[a.i].cell, next => next === exit, getCost, pack);
+        if (!path) return false;
+        for (const cells of this.getRouteSegments(path)) {
+          this.addConnections(cells);
+          railways.push({ feature: a.feature!, cells } as Route);
+        }
+        return true;
+      }
     );
 
-    for (const state of qualifyingStates) {
-      const advScore = this.computeAdvancement(state, ctx);
-      const maxBurgs = Math.min(Math.ceil(advScore / 20), 6);
-
-      const stateBurgs = pack.burgs
-        .filter(
-          (b: Burg) =>
-            b?.i && !b.removed && b.state === state.i && (b.capital || b.station === 1 || (b.population ?? 0) > 2)
-        )
-        .sort((a: Burg, b: Burg) => (b.population ?? 0) - (a.population ?? 0))
-        .slice(0, maxBurgs);
-
-      // Also include manually-set station burgs not yet in the list
-      const stationBurgs = pack.burgs.filter(
-        (b: Burg) =>
-          b?.i && !b.removed && b.state === state.i && b.station === 1 && !stateBurgs.some((sb: Burg) => sb.i === b.i)
-      );
-      stateBurgs.push(...stationBurgs);
-
-      if (stateBurgs.length < 2) continue;
-
-      const hostileStates = this.getHostileStates(state.i);
-      const points = stateBurgs.map((b: Burg) => [b.x, b.y] as Point);
-      const edges: [number, number][] =
-        stateBurgs.length === 2 ? [[0, 1]] : (this.calculateUrquhartEdges(points) as [number, number][]);
-
-      edges.forEach(([fromId, toId]) => {
-        const segments = this.findPathSegments({
-          isWater: false,
-          start: stateBurgs[fromId].cell!,
-          exit: stateBurgs[toId].cell!,
-          mountainPenalty: 8,
-          maxHeight: RAILWAY_MAX_HEIGHT,
-          hostileStates,
-          hostilePenalty: 60
-        });
-        for (const seg of segments) {
-          this.addConnections(seg);
-          railways.push({ feature: state.center, cells: seg } as Route);
-        }
-      });
-    }
-
-    // Connect all manually-set station burgs grouped by land feature (not state).
-    // This ensures stations in different states on the same continent are linked.
-    const qualifyingStateIds = new Set(qualifyingStates.map((s: State) => s.i));
-    const manualStationsByFeature = new Map<number, Burg[]>();
-    pack.burgs.forEach((b: Burg) => {
-      if (!b?.i || b.removed || b.station !== 1) return;
-      if (qualifyingStateIds.has(b.state!)) return; // already handled per-state above
-      const feature = pack.cells.f[b.cell] as number;
-      if (!manualStationsByFeature.has(feature)) manualStationsByFeature.set(feature, []);
-      manualStationsByFeature.get(feature)!.push(b);
-    });
-    for (const [feature, stations] of manualStationsByFeature) {
-      if (stations.length < 2) continue;
-      const points = stations.map((b: Burg) => [b.x, b.y] as Point);
-      const edges: [number, number][] =
-        stations.length === 2 ? [[0, 1]] : (this.calculateUrquhartEdges(points) as [number, number][]);
-      edges.forEach(([fromId, toId]) => {
-        const segments = this.findPathSegments({
-          isWater: false,
-          start: stations[fromId].cell!,
-          exit: stations[toId].cell!,
-          mountainPenalty: 8,
-          maxHeight: RAILWAY_MAX_HEIGHT
-        });
-        for (const seg of segments) {
-          this.addConnections(seg);
-          railways.push({ feature, cells: seg } as Route);
-        }
-      });
-    }
-
-    // Cross-border railways between qualifying states
-    for (let ai = 0; ai < qualifyingStates.length; ai++) {
-      const stateA = qualifyingStates[ai];
-      for (let bi = ai + 1; bi < qualifyingStates.length; bi++) {
-        const stateB = qualifyingStates[bi];
-        const rel = (stateA.diplomacy as string[] | undefined)?.[stateB.i] ?? "Neutral";
-
-        if (rel === "Enemy" || rel === "Rival") {
-          // Rare contested line — roughly 10% chance, capitals only
-          if (Math.random() > 0.1) continue;
-        } else if (rel !== "Ally") {
-          continue;
-        }
-
-        const capA = pack.burgs[stateA.capital];
-        const capB = pack.burgs[stateB.capital];
-        if (!capA || !capB || capA.removed || capB.removed) continue;
-
-        const segments = this.findPathSegments({
-          isWater: false,
-          start: capA.cell!,
-          exit: capB.cell!,
-          mountainPenalty: 8,
-          maxHeight: RAILWAY_MAX_HEIGHT
-        });
-        for (const seg of segments) {
-          this.addConnections(seg);
-          railways.push({ feature: capA.feature as number, cells: seg } as Route);
-        }
-      }
-    }
-
+    for (const key of roads) this.connections.add(key);
     log.timeEnd("generateRailwayRoutes");
     return railways;
+  }
+
+  private relation(from: number, to: number): string | undefined {
+    return (pack.states[from]?.diplomacy as string[] | undefined)?.[to];
   }
 
   generateRailways() {
@@ -870,146 +789,20 @@ class RoutesModule {
 
   private generateAirwayRoutes(): Route[] {
     log.time("generateAirwayRoutes");
+    const airports = pack.burgs.filter((b: Burg) => b?.i && !b.removed && b.airport === 1);
+    const reach = Math.hypot(options.map.graph.width, options.map.graph.height) * AIRWAY_REACH_SHARE;
+
+    // locked flights stay as they are
+    const flown = new Set<string>();
+    for (const route of pack.routes) {
+      if (route.group === "airways") flown.add(pairKey(route.points[0][2], route.points.at(-1)![2]).toString());
+    }
+
     const airways: Route[] = [];
-    const ctx = this.getAdvancementContext();
-    const AIRWAY_THRESHOLD = 70;
-
-    const qualifyingStates = pack.states.filter(
-      (s: State) => s?.i && !s.removed && this.computeAdvancement(s, ctx) >= AIRWAY_THRESHOLD
-    );
-    const qualifyingStateIds = new Set(qualifyingStates.map((s: State) => s.i));
-
-    // Dedup helper — airways are undirected, so canonicalise the key
-    const addedPairs = new Set<string>();
-    const addRoute = (a: Burg, b: Burg) => {
-      const key = a.i < b.i ? `${a.i}-${b.i}` : `${b.i}-${a.i}`;
-      if (addedPairs.has(key)) return;
-      addedPairs.add(key);
-      airways.push({ feature: a.feature as number, cells: [a.cell!, b.cell!] } as Route);
-    };
-
-    // Collect airports per state: capital is always index-0, manual airports follow.
-    const airportsByState: Record<number, Burg[]> = {};
-    for (const state of qualifyingStates) {
-      const capital = pack.burgs[state.capital];
-      if (!capital || capital.removed) continue;
-      const airports: Burg[] = [capital];
-      for (const b of pack.burgs) {
-        if (b?.i && !b.removed && b.state === state.i && b.airport === 1 && b.i !== state.capital) airports.push(b);
-      }
-      airportsByState[state.i] = airports;
-    }
-
-    // ── Phase 1: Within-state routes ─────────────────────────────────────────
-    // Capital connects directly to every manual airport (guaranteed hub spoke).
-    // Non-capital airports also get Urquhart edges between themselves.
-    for (const stateId of Object.keys(airportsByState).map(Number)) {
-      const airports = airportsByState[stateId];
-      if (airports.length < 2) continue;
-      const capital = airports[0];
-
-      for (let i = 1; i < airports.length; i++) addRoute(capital, airports[i]);
-
-      const nonCapitals = airports.slice(1);
-      if (nonCapitals.length >= 3) {
-        const pts = nonCapitals.map((b: Burg) => [b.x, b.y] as Point);
-        (this.calculateUrquhartEdges(pts) as [number, number][]).forEach(([fi, ti]) => {
-          addRoute(nonCapitals[fi], nonCapitals[ti]);
-        });
-      } else if (nonCapitals.length === 2) {
-        addRoute(nonCapitals[0], nonCapitals[1]);
-      }
-    }
-
-    // ── Shared helpers ────────────────────────────────────────────────────────
-    // Relation weight: higher = more likely to open a route.  0 = never.
-    const relWeight = (rel: string): number =>
-      (({ Ally: 1.0, Friendly: 0.8, Vassal: 0.65, Suzerain: 0.65, Neutral: 0.35 }) as Record<string, number>)[rel] ?? 0;
-
-    const refDist = Math.hypot(options.map.graph.width, options.map.graph.height);
-
-    // Score = relWeight × distanceFactor — pure product so BOTH axes matter.
-    // Neither a very hostile nor a very distant pair will generate a route.
-    const pairScore = (rw: number, dist: number, halfLifeFraction: number) =>
-      rw * Math.exp(-dist / (refDist * halfLifeFraction));
-
-    // ── Phase 2: Capital-to-capital international routes ──────────────────────
-    // No cap — a capital can have as many routes as the scoring warrants.
-    // Pairs with score ≥ 0.5 always connect; below that probability ∝ score.
-    for (let ai = 0; ai < qualifyingStates.length; ai++) {
-      const sA = qualifyingStates[ai];
-      if (!airportsByState[sA.i]) continue;
-      const capA = pack.burgs[sA.capital];
-      if (!capA || capA.removed) continue;
-      for (let bi = ai + 1; bi < qualifyingStates.length; bi++) {
-        const sB = qualifyingStates[bi];
-        if (!airportsByState[sB.i]) continue;
-        const capB = pack.burgs[sB.capital];
-        if (!capB || capB.removed) continue;
-        const rel = (sA.diplomacy as string[] | undefined)?.[sB.i] ?? "Neutral";
-        const rw = relWeight(rel);
-        if (rw === 0) continue; // Enemy / Rival — no flights
-        const dist = Math.hypot(capA.x - capB.x, capA.y - capB.y);
-        const score = pairScore(rw, dist, 0.4);
-        if (score < 0.5 && Math.random() > score * 1.8) continue;
-        addRoute(capA, capB);
-      }
-    }
-
-    // ── Phase 3: Large manual airports → international destinations ───────────
-    // Top-third of non-capital airports by population may reach other-state
-    // capitals if they are close and diplomatically compatible.
-    // The per-airport cap scales with how large the city is relative to the
-    // median burg size, so a truly big city can have more flights than a small one.
-    const nonCapAirports = pack.burgs.filter(
-      (b: Burg) =>
-        b?.i &&
-        !b.removed &&
-        b.airport === 1 &&
-        qualifyingStateIds.has(b.state!) &&
-        pack.burgs[pack.states[b.state!]?.capital ?? 0]?.i !== b.i
-    );
-
-    if (nonCapAirports.length > 0) {
-      const pops = nonCapAirports.map((b: Burg) => b.population ?? 0).sort((a: number, b: number) => b - a);
-      // Only the top 20% of non-capital airports get international routes
-      const bigThreshold = pops[Math.floor(pops.length * 0.2)] ?? 0;
-
-      for (const airport of nonCapAirports) {
-        const pop = airport.population ?? 0;
-        if (pop < bigThreshold || pop === 0) continue;
-        const homeState = pack.states[airport.state as number];
-        if (!homeState) continue;
-
-        for (const other of qualifyingStates) {
-          if (other.i === airport.state) continue;
-          const otherCap = pack.burgs[other.capital];
-          if (!otherCap || otherCap.removed) continue;
-          const rel = (homeState.diplomacy as string[] | undefined)?.[other.i] ?? "Neutral";
-          const rw = relWeight(rel);
-          if (rw === 0) continue;
-          const dist = Math.hypot(airport.x - otherCap.x, airport.y - otherCap.y);
-          // Shorter half-life (0.15) and higher minimum score than capitals
-          const score = pairScore(rw, dist, 0.15);
-          if (score < 0.2) continue;
-          if (Math.random() > score * 1.5) continue;
-          addRoute(airport, otherCap);
-        }
-      }
-    }
-
-    // ── Phase 4: Manual airports from non-qualifying states ───────────────────
-    // Connect them among themselves via Urquhart.
-    const manualNonQual = pack.burgs.filter(
-      (b: Burg) => b?.i && !b.removed && b.airport === 1 && !qualifyingStateIds.has(b.state!)
-    );
-    if (manualNonQual.length >= 2) {
-      const pts = manualNonQual.map((b: Burg) => [b.x, b.y] as Point);
-      const edges: [number, number][] =
-        manualNonQual.length === 2 ? [[0, 1]] : (this.calculateUrquhartEdges(pts) as [number, number][]);
-      edges.forEach(([fi, ti]) => {
-        addRoute(manualNonQual[fi], manualNonQual[ti]);
-      });
+    for (const [a, b] of planAirways(airports as Stop[], this.relation, reach)) {
+      const cells = [pack.burgs[a.i].cell, pack.burgs[b.i].cell];
+      const taken = [cells, [...cells].reverse()].some(([x, y]) => flown.has(pairKey(x, y).toString()));
+      if (!taken) airways.push({ feature: pack.burgs[a.i].feature as number, cells } as Route);
     }
 
     log.timeEnd("generateAirwayRoutes");

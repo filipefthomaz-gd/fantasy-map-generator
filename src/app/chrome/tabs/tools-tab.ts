@@ -156,10 +156,10 @@ const TEMPLATE = /* html */ `
     >
       ${t("Relief")}
     </button>
-    <button id="regenerateRailways" data-tip="${sentences(t("Click to regenerate unlocked railways"), t("Only technologically advanced states get railways"))}">
+    <button id="regenerateRailways" data-tip="${sentences(t("Click to regenerate unlocked railways"), t("Track is laid only between burgs with a railway station"))}">
       ${t("Railways")}
     </button>
-    <button id="regenerateAirways" data-tip="${sentences(t("Click to regenerate airways"), t("Only the most advanced states get airports"))}">
+    <button id="regenerateAirways" data-tip="${sentences(t("Click to regenerate airways"), t("Flights only link burgs with an airport"))}">
       ${t("Airways")}
     </button>
     <button id="regenerateReligions" data-tip="${t("Click to regenerate non-locked religions")}">${t("Religions")}</button>

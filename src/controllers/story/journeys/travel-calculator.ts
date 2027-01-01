@@ -193,7 +193,7 @@ function buildCellGroupMap(): Map<number, string> {
   const cellGroup = new Map<number, string>();
   for (const route of pack.routes) {
     const cost = GROUP_COST[route.group];
-    if (cost === undefined) continue;
+    if (cost === undefined || route.group === "railways") continue; // track is no road
     for (const point of route.points) {
       const cellId = point[2];
       const existing = cellGroup.get(cellId);
@@ -201,6 +201,14 @@ function buildCellGroupMap(): Map<number, string> {
     }
   }
   return cellGroup;
+}
+
+function railCellMap() {
+  const cells = new Map<number, string>();
+  for (const route of pack.routes) {
+    if (route.group === "railways") for (const point of route.points) cells.set(point[2], "railways");
+  }
+  return cells;
 }
 
 /** Dijkstra over land cells, routes cheap to follow. `preferGroup` makes one group nearly free */
@@ -225,6 +233,7 @@ function findLandPath(startCell: number, endCell: number, cellGroup: Map<number,
 
     for (const next of neighbors[cell]) {
       if (heights[next] < 20) continue;
+      if (preferGroup && cellGroup.get(next) !== preferGroup) continue; // stay on the track
 
       const group = cellGroup.get(next) || cellGroup.get(cell);
       let mult = 1;
@@ -311,7 +320,8 @@ function runCalculation(): void {
 
   const cellGroup = buildCellGroupMap();
   const land = findLandPath(from, to, cellGroup);
-  const rail = pack.routes.some(r => r.group === "railways") ? findLandPath(from, to, cellGroup, "railways") : null;
+  // a train takes you from station to station, on track all the way
+  const rail = b1.station === 1 && b2.station === 1 ? findLandPath(from, to, railCellMap(), "railways") : null;
   const waterCells = Routes.findWaterPath(from, to);
   const waterPoints = waterCells ? (Routes.getWaterPoints(waterCells) as JourneyPoint[]) : null;
   const waterPixels = waterPoints ? pathPixels(waterPoints) : null;
@@ -333,7 +343,6 @@ function runCalculation(): void {
 
   const rows: ModeRow[] = [];
   const notes: string[] = [];
-  const hasAirways = pack.routes.some(r => r.group === "airways");
   const bothAirports = b1.airport === 1 && b2.airport === 1;
 
   for (const transport of Transports.all) {
@@ -396,7 +405,7 @@ function runCalculation(): void {
     }
 
     // air: straight line between airports; only shown as unavailable when the map has airways at all
-    if (bothAirports || !hasAirways) {
+    if (bothAirports) {
       rows.push({
         icon,
         name: transport.name,

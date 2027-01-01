@@ -346,7 +346,7 @@ function renderDialog(): void {
       <button id="statesLegend" data-tip="${t("Toggle Legend box")}" class="icon-list-bullet"></button>
       <button id="statesPercentage" data-tip="${t("Toggle percentage / absolute values views")}" class="icon-percent"></button>
       <button id="statesChart" data-tip="${t("States bubble chart")}" class="icon-chart-area"></button>
-      <button id="statesDevelopment" data-tip="${t("Show states development stats: the scores deciding which states get railways and airways")}" class="icon-info-circled"></button>
+      <button id="statesDevelopment" data-tip="${t("Show states development stats")}" class="icon-info-circled"></button>
 
       <button id="statesRegenerate" data-tip="${t("Show")}" class="icon-cog-alt"></button>
       <div id="statesRegenerateButtons" style="display: none">
