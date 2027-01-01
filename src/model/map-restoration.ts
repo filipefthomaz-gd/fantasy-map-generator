@@ -886,16 +886,16 @@ class MapRestorationModule {
       const parts = clipPolyline(projected as Point[], bbox) as unknown as number[][][];
       const clipped = parts.reduce((longest, part) => (part.length > longest.length ? part : longest), []);
       if (clipped.length < 2) return null;
-      const points = this.fillPathGaps(
-        clipped.map(([x, y, cell]): [number, number, number] => {
-          const [px, py] = [rn(x, 2), rn(y, 2)];
-          return [
-            px,
-            py,
-            cell === undefined ? this.findCell(px, py) : this.findPathCell(parent, projection, cell, px, py)
-          ];
-        })
-      );
+      const path = clipped.map(([x, y, cell]): [number, number, number] => {
+        const [px, py] = [rn(x, 2), rn(y, 2)];
+        return [
+          px,
+          py,
+          cell === undefined ? this.findCell(px, py) : this.findPathCell(parent, projection, cell, px, py)
+        ];
+      });
+      // a flight goes in a direct line
+      const points = route.group === "airways" ? path : this.fillPathGaps(path);
       const wasWater = !parent.features[route.feature]?.land;
       const firstCell = points.find(([, , cell]) => isWater(cell, pack) === wasWater)?.[2] ?? points[0][2];
       const feature = featureIds.get(route.feature) ?? cells.f[firstCell];
