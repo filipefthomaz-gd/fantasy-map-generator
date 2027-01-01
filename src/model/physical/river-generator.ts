@@ -15,7 +15,7 @@ import { requireName, requireOneOf } from "@/utils/validation-utils";
 import { Features } from "./features-generator";
 import { Lakes } from "./lakes";
 
-export const MIN_FLUX_TO_FORM_RIVER = 30;
+export const MIN_FLUX_TO_FORM_RIVER = 25;
 export const MIN_NAVIGABLE_FLUX = 100;
 const RAIN_SHARE = 0.7; // of the rain that gets to rivers: new maps are rolled at about 170% of Earth's rain
 export const DEFAULT_RIVER_GROUP = "regular";
